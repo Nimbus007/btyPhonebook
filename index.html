@@ -227,6 +227,7 @@
     <button id="mapToggle" class="btn" aria-pressed="true">Map background: On</button>
     <button id="exploreBtn" class="btn">Explore map</button>
     <button id="exportBtn" class="btn">Export data</button>
+    <button id="backupBtn" class="btn edit-only">Restore backup</button>
     <button id="importBtn" class="btn">Import data</button>
     <button id="resetBtn" class="btn">Reset to sample</button>
     <input id="importFile" type="file" accept="application/json" hidden>
@@ -251,7 +252,7 @@
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getDatabase, ref, onValue, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import { getDatabase, ref, onValue, update, get, set } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
 /* =====================================================================
    0) FIREBASE SETTINGS
@@ -268,7 +269,9 @@ const FIREBASE_CONFIG = {
   appId: "1:903238128265:web:11eb4c7e14c3149e08ac58"
 };
 const CLOUD = !!FIREBASE_CONFIG.apiKey && !FIREBASE_CONFIG.apiKey.startsWith("PASTE");
-const DB_PATH = "calltree";
+const DB_PATH = "phonebook";          // live data (one small record per state, region, office, person)
+const LEGACY_PATH = "calltree";       // earlier versions saved here; now read-only, only used to carry data over
+const BACKUP_PATH = "backups";        // automatic snapshots that cannot be overwritten
 
 /* =====================================================================
    1) YOUR DATA
@@ -798,9 +801,9 @@ function setStatus(text, cls) { const s = $("#status"); s.textContent = text; s.
 
 /* ---- Shared database layout (BEGIN) --------------------------------------
    Every state, region, office and person is its own small record under
-   calltree/v2. A save writes ONLY the records that changed, so two people
+   phonebook/. A save writes ONLY the records that changed, so two people
    editing at the same time can no longer wipe out each other's work. */
-const V2 = DB_PATH + "/v2";
+const V2 = DB_PATH;
 const KINDS = ["states", "regions", "offices", "people"];
 const str = (v) => (v == null ? "" : String(v));
 const emptyFlat = () => ({ states: {}, regions: {}, offices: {}, people: {} });
@@ -849,8 +852,16 @@ function writeChanges(extra) {
     Object.keys(old).forEach((id) => { if (!(id in now[k])) upd[k + "/" + id] = null; });
   });
   if (!Object.keys(upd).length) return Promise.resolve();
-  synced = now;
-  return update(ref(db, V2), upd);
+  const prev = synced; synced = now;
+  return update(ref(db, V2), upd).catch((err) => { if (synced === now) synced = prev; throw err; });   // failed: retry next save
+}
+
+/* Which data to start from when the live folder is new: the last copy from the earlier layout, else the sample */
+function pickLegacyData(legacy) {
+  legacy = legacy || {};
+  let d = legacy.v2 ? build(legacy.v2) : null;
+  if (!d || !d.states.length) d = toArr(legacy.states).length ? fixData(legacy) : clone(DEFAULT_DATA);
+  return d;
 }
 /* ---- Shared database layout (END) ------------------------------------- */
 
@@ -871,35 +882,80 @@ function applyRemote(incoming) {
   if (!same) { data = incoming; render(); }
 }
 
+function saveFailed(err) { setStatus("Save failed", "bad"); toast("Could not save: " + err.message); }
+
+/* Live folder is brand new: carry over what people already entered (the old copy is left untouched) */
+async function seedFromLegacy() {
+  const legacy = (await get(ref(db, LEGACY_PATH))).val();
+  data = pickLegacyData(legacy);
+  synced = emptyFlat();
+  cloudReady = true; setStatus("Live · shared with everyone", "ok");
+  render();
+  await writeChanges({ "meta/initialized": Date.now() });
+  maybeBackup();
+}
+
+/* Live data vanished while this page was open (someone cleared it): put back what is on screen */
+async function restoreFromScreen() {
+  synced = emptyFlat();
+  await writeChanges({ "meta/initialized": Date.now() });
+  toast("The shared directory was cleared elsewhere, so it was restored from this screen.");
+}
+
+/* Automatic snapshot, at most one per 6-hour block. Rules make snapshots write-once. */
+async function maybeBackup() {
+  try {
+    if (!data.states.length) return;
+    const now = new Date();
+    const key = now.toISOString().slice(0, 10) + "_" + String(Math.floor(now.getUTCHours() / 6) * 6).padStart(2, "0") + "h";
+    const r = ref(db, BACKUP_PATH + "/" + key);
+    if ((await get(r)).exists()) return;
+    await set(r, { savedAt: Date.now(), data: flatten(data) });
+  } catch (e) { /* best effort */ }
+}
+
+async function restoreBackup() {
+  if (!CLOUD || !cloudReady) { toast("Backups are only available when connected to the shared directory."); return; }
+  let all;
+  try { all = (await get(ref(db, BACKUP_PATH))).val() || {}; }
+  catch (e) { toast("Could not read backups: " + e.message); return; }
+  const keys = Object.keys(all).filter((k) => all[k] && all[k].data).sort().reverse();
+  if (!keys.length) { toast("No backups yet. One is saved automatically when the site is opened."); return; }
+  const pick = prompt("Restore which backup? Type exactly one of these (UTC time, newest first):\n\n" + keys.slice(0, 12).join("\n") +
+                      "\n\nThis replaces the directory for EVERYONE.", keys[0]);
+  if (!pick || !all[pick] || !all[pick].data) return;
+  if (!confirm("Replace the whole directory with the backup from " + pick + "? A copy of the current directory is kept first.")) return;
+  try {
+    await set(ref(db, BACKUP_PATH + "/before-restore-" + Date.now()), { savedAt: Date.now(), data: flatten(data) });
+    data = build(all[pick].data); render();
+    await writeChanges();
+    toast("Backup restored.");
+  } catch (e) { saveFailed(e); }
+}
+
 async function initCloud() {
   setStatus("Connecting…", "wait");
   try {
     const app = initializeApp(FIREBASE_CONFIG);
     await signInAnonymously(getAuth(app));
     db = getDatabase(app);
-    onValue(ref(db, DB_PATH), (snap) => {
-      const first = !cloudReady;
-      cloudReady = true; setStatus("Live · shared with everyone", "ok");
+    onValue(ref(db, DB_PATH), async (snap) => {
       const root = snap.val() || {};
+      const first = !cloudReady;
 
-      if (!root.v2) {
-        // First run on this layout: carry over the directory people already entered
-        // (the old single-document copy is left untouched as a backup), or start from the sample.
+      if (!root.meta) {
         if (migrating) return;
         migrating = true;
-        data = toArr(root.states).length ? fixData(root) : clone(DEFAULT_DATA);
-        synced = emptyFlat();
-        render();
-        writeChanges({ "meta/initialized": Date.now() }).catch((err) => {
-          migrating = false; setStatus("Save failed", "bad"); toast("Could not save: " + err.message);
-        });
+        try { if (first) await seedFromLegacy(); else await restoreFromScreen(); }
+        catch (err) { migrating = false; saveFailed(err); }
         return;
       }
       migrating = false;
+      cloudReady = true; setStatus("Live · shared with everyone", "ok");
 
-      const incoming = build(root.v2);
+      const incoming = build(root);
       if (dlg.open) { pendingRemote = incoming; return; }   // don't swap data under an open form
-      if (first) { data = incoming; synced = flatten(incoming); render(); } else applyRemote(incoming);
+      if (first) { data = incoming; synced = flatten(incoming); render(); maybeBackup(); } else applyRemote(incoming);
     }, (err) => { setStatus("No access", "bad"); toast("Database refused access: " + err.message); });
   } catch (err) {
     setStatus("Offline", "bad"); toast("Could not connect to Firebase: " + err.message);
@@ -1245,6 +1301,7 @@ $("#mapToggle").addEventListener("click", () => {
   try { localStorage.setItem("calltree-map", mapOn ? "on" : "off"); } catch (e) {}
   updateTheme();
 });
+$("#backupBtn").addEventListener("click", restoreBackup);
 $("#exploreBtn").addEventListener("click", () => setExplore(true));
 $("#exploreBack").addEventListener("click", () => setExplore(false));
 
@@ -1286,7 +1343,8 @@ $("#resetBtn").addEventListener("click", () => {
 });
 
 if (CLOUD) { $("#resetBtn").hidden = true; render(); initCloud(); }
-else { setStatus("Local only · Firebase not set up", "wait"); render(); }
+else { $("#backupBtn").remove(); }
+if (!CLOUD) { setStatus("Local only · Firebase not set up", "wait"); render(); }
 </script>
 </body>
 </html>
