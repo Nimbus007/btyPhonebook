@@ -251,7 +251,7 @@
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import { getDatabase, ref, onValue, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
 /* =====================================================================
    0) FIREBASE SETTINGS
@@ -768,7 +768,7 @@ const DEFAULT_DATA = {
    2) STORAGE: shared Firebase database, or this browser only
    ===================================================================== */
 const STORE_KEY = "calltree-data-v1";
-let dbRef = null, cloudReady = false, pendingRemote = null, dlgSubmitted = false;
+let db = null, cloudReady = false, pendingRemote = null, dlgSubmitted = false, migrating = false;
 
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
@@ -796,12 +796,68 @@ let data = CLOUD ? { states: [] } : loadLocal();
 
 function setStatus(text, cls) { const s = $("#status"); s.textContent = text; s.className = "status " + cls; }
 
+/* ---- Shared database layout (BEGIN) --------------------------------------
+   Every state, region, office and person is its own small record under
+   calltree/v2. A save writes ONLY the records that changed, so two people
+   editing at the same time can no longer wipe out each other's work. */
+const V2 = DB_PATH + "/v2";
+const KINDS = ["states", "regions", "offices", "people"];
+const str = (v) => (v == null ? "" : String(v));
+const emptyFlat = () => ({ states: {}, regions: {}, offices: {}, people: {} });
+let synced = emptyFlat();            // what the database held the last time we looked
+
+function flatten(d) {
+  const f = emptyFlat();
+  d.states.forEach((s, si) => {
+    f.states[s.id] = { name: str(s.name), code: str(s.code), color: str(s.color), mainNumber: str(s.mainNumber), softphoneExt: str(s.softphoneExt), logos: JSON.stringify(toArr(s.logos)), order: si };
+    s.regions.forEach((r, ri) => {
+      f.regions[r.id] = { sid: s.id, name: str(r.name), order: ri };
+      r.offices.forEach((o, oi) => {
+        f.offices[o.id] = { rid: r.id, name: str(o.name), phone: str(o.phone), softphoneExt: str(o.softphoneExt), address: str(o.address), order: oi };
+        o.people.forEach((p, pi) => {
+          f.people[p.id] = { oid: o.id, name: str(p.name), role: str(p.role), ext: str(p.ext), softphone: str(p.softphone), order: pi };
+        });
+      });
+    });
+  });
+  return f;
+}
+
+const entries = (m) => Object.entries(m || {}).map(([id, r]) => ({ id, ...r }));
+const byOrder = (a, b) => (Number(a.order) || 0) - (Number(b.order) || 0) || (a.id < b.id ? -1 : 1);
+function groupBy(list, key) { const m = {}; list.forEach((x) => { (m[x[key]] = m[x[key]] || []).push(x); }); return m; }
+function parseLogos(v) { try { return toArr(JSON.parse(v || "[]")); } catch (e) { return []; } }
+
+function build(v) {
+  v = v || {};
+  const people  = groupBy(entries(v.people).sort(byOrder), "oid");
+  const offices = groupBy(entries(v.offices).sort(byOrder), "rid");
+  const regions = groupBy(entries(v.regions).sort(byOrder), "sid");
+  return { states: entries(v.states).sort(byOrder).map((s) => ({
+    id: s.id, name: str(s.name), code: str(s.code), color: str(s.color), mainNumber: str(s.mainNumber), softphoneExt: str(s.softphoneExt), logos: parseLogos(s.logos),
+    regions: (regions[s.id] || []).map((r) => ({ id: r.id, name: str(r.name),
+      offices: (offices[r.id] || []).map((o) => ({ id: o.id, name: str(o.name), phone: str(o.phone), softphoneExt: str(o.softphoneExt), address: str(o.address),
+        people: (people[o.id] || []).map((p) => ({ id: p.id, name: str(p.name), role: str(p.role), ext: str(p.ext), softphone: str(p.softphone) })) })) })) })) };
+}
+
+/* Compare the screen with what the database held, and send only the difference */
+function writeChanges(extra) {
+  const now = flatten(data), upd = Object.assign({}, extra || {});
+  KINDS.forEach((k) => {
+    const old = synced[k] || {};
+    Object.keys(now[k]).forEach((id) => { if (JSON.stringify(now[k][id]) !== JSON.stringify(old[id])) upd[k + "/" + id] = now[k][id]; });
+    Object.keys(old).forEach((id) => { if (!(id in now[k])) upd[k + "/" + id] = null; });
+  });
+  if (!Object.keys(upd).length) return Promise.resolve();
+  synced = now;
+  return update(ref(db, V2), upd);
+}
+/* ---- Shared database layout (END) ------------------------------------- */
+
 function saveData() {
   if (CLOUD) {
     if (!cloudReady) { toast("Not connected yet. Try again in a moment."); return; }
-    set(dbRef, { ...clone(data), updatedAt: Date.now() }).catch((err) => {
-      setStatus("Save failed", "bad"); toast("Could not save: " + err.message);
-    });
+    writeChanges().catch((err) => { setStatus("Save failed", "bad"); toast("Could not save: " + err.message); });
   } else {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); }
     catch (e) { toast("Could not save in this browser. Use Export data to keep your changes."); }
@@ -809,8 +865,10 @@ function saveData() {
 }
 
 function applyRemote(incoming) {
-  if (JSON.stringify(incoming) === JSON.stringify(data)) return;   // our own save echoing back
-  data = incoming; render();
+  const flatIn = flatten(incoming);
+  const same = JSON.stringify(flatIn) === JSON.stringify(flatten(data));   // our own save echoing back
+  synced = flatIn;
+  if (!same) { data = incoming; render(); }
 }
 
 async function initCloud() {
@@ -818,16 +876,30 @@ async function initCloud() {
   try {
     const app = initializeApp(FIREBASE_CONFIG);
     await signInAnonymously(getAuth(app));
-    dbRef = ref(getDatabase(app), DB_PATH);
-    onValue(dbRef, (snap) => {
+    db = getDatabase(app);
+    onValue(ref(db, DB_PATH), (snap) => {
       const first = !cloudReady;
       cloudReady = true; setStatus("Live · shared with everyone", "ok");
-      if (!snap.exists()) {                       // brand new database: start with the sample data
-        data = clone(DEFAULT_DATA); saveData(); render(); return;
+      const root = snap.val() || {};
+
+      if (!root.v2) {
+        // First run on this layout: carry over the directory people already entered
+        // (the old single-document copy is left untouched as a backup), or start from the sample.
+        if (migrating) return;
+        migrating = true;
+        data = toArr(root.states).length ? fixData(root) : clone(DEFAULT_DATA);
+        synced = emptyFlat();
+        render();
+        writeChanges({ "meta/initialized": Date.now() }).catch((err) => {
+          migrating = false; setStatus("Save failed", "bad"); toast("Could not save: " + err.message);
+        });
+        return;
       }
-      const incoming = fixData(snap.val());
+      migrating = false;
+
+      const incoming = build(root.v2);
       if (dlg.open) { pendingRemote = incoming; return; }   // don't swap data under an open form
-      if (first) { data = incoming; render(); } else applyRemote(incoming);
+      if (first) { data = incoming; synced = flatten(incoming); render(); } else applyRemote(incoming);
     }, (err) => { setStatus("No access", "bad"); toast("Database refused access: " + err.message); });
   } catch (err) {
     setStatus("Offline", "bad"); toast("Could not connect to Firebase: " + err.message);
