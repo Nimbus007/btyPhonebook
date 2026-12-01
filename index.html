@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Call Tree · State Phone Directory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #15222c;
+    --ink-soft: #5a6b77;
+    --paper: #edf1f3;
+    --panel: #ffffff;
+    --line: #cdd6dc;
+    --ext: #0b5d6b;
+    --signal: #f2b134;
+    --warn: #b3261e;
+    --radius: 6px;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg, var(--paper)); color: var(--ink); line-height: 1.45; min-height: 100vh; transition: background-color .4s;
+  }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+
+  /* ---------- Map background ---------- */
+  .mapbg { position: fixed; inset: 0; z-index: 0; }
+  #mapFrame { width: 100%; height: 100%; border: 0; pointer-events: none; }
+  #mapVeil { position: fixed; inset: 0; z-index: 0; background: var(--bg, var(--paper)); opacity: .72; pointer-events: none; transition: background-color .4s, opacity .3s; }
+  body.map-off .mapbg, body.map-off #mapVeil { display: none; }
+  .topbar, .states, main, .result-list { position: relative; z-index: 1; }
+  body.explore #mapVeil { opacity: 0; }
+  body.explore #mapFrame { pointer-events: auto; }
+  body.explore .states, body.explore main { display: none; }
+  .explore-bar {
+    display: none; position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 5;
+    background: var(--ink); color: #fff; padding: 12px 16px; border-radius: 8px; gap: 8px 16px;
+    align-items: center; flex-wrap: wrap; max-width: 92vw; box-shadow: 0 8px 30px rgba(0,0,0,.3);
+  }
+  body.explore .explore-bar { display: flex; }
+  .explore-bar a { color: var(--signal); font-weight: 600; }
+
+  /* ---------- Top bar ---------- */
+  .topbar {
+    background: var(--ink); color: #fff; padding: 14px 24px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px;
+  }
+  .brand { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; margin-right: auto; }
+  .brand small { display: block; font-size: .8rem; font-weight: 400; color: #a9bac5; }
+  .search {
+    flex: 1 1 260px; max-width: 420px; padding: 9px 12px; border-radius: var(--radius);
+    border: 1px solid #3a4c59; background: #1f313d; color: #fff;
+  }
+  .search::placeholder { color: #8da0ad; }
+  .status { font-size: .8rem; padding: 4px 11px; border-radius: 999px; border: 1px solid #50646f; color: #d5e0e7; white-space: nowrap; }
+  .status.ok { background: #1f6f4a; border-color: #1f6f4a; color: #fff; }
+  .status.wait { background: #6b5200; border-color: #6b5200; color: #fff; }
+  .status.bad { background: #b3261e; border-color: #b3261e; color: #fff; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btn { background: transparent; border: 1px solid #50646f; color: #fff; padding: 8px 12px; border-radius: var(--radius); font-size: .9rem; }
+  .btn:hover { background: #2a3d49; }
+  .btn.on { background: var(--signal); border-color: var(--signal); color: var(--ink); font-weight: 600; }
+
+  /* ---------- State picker ---------- */
+  .states { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 1400px; margin: 0 auto; padding: 18px 24px 0; }
+  .states-label { font-weight: 600; margin-right: 6px; }
+  .chip {
+    background: var(--panel); border: 2px solid var(--ink); border-radius: 999px;
+    padding: 7px 18px; font-weight: 600;
+  }
+  .chip:hover { background: #fff6dc; }
+  .chip.selected { background: var(--ink); color: #fff; }
+
+  /* ---------- Board: state | offices | people ---------- */
+  .board {
+    display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 24px; max-width: 1400px; margin: 0 auto; padding: 18px 24px 40px; align-items: start;
+  }
+  .col-title { margin: 0 0 8px; font-size: .95rem; font-weight: 600; color: var(--ink-soft); }
+  .box { background: var(--panel); border: 2px solid var(--ink); border-radius: var(--radius); }
+  .box-head { padding: 16px 18px; border-bottom: 2px solid var(--ink); }
+  .box-head h2 { margin: 0 0 10px; font-size: 1.5rem; letter-spacing: -0.02em; line-height: 1.15; }
+  .box-head .sub { margin: -6px 0 10px; color: var(--ink-soft); font-size: .9rem; }
+  .figures { display: flex; flex-wrap: wrap; gap: 10px 28px; }
+  .figure span { display: block; font-size: .82rem; color: var(--ink-soft); }
+  .figure strong { display: block; font-size: 1.5rem; font-weight: 700; color: var(--ext); font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .figure strong.missing { color: var(--ink-soft); font-weight: 400; font-size: 1rem; }
+
+  /* State box (left) */
+  .state-top { display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; margin-bottom: 14px; }
+  .badge { width: 60px; height: 60px; border-radius: 50%; background: #000; color: #fff; display: grid; place-items: center; font-size: 1.5rem; font-weight: 500; flex: none; }
+  .logos { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+  .logos img { height: 54px; width: auto; max-width: 150px; object-fit: contain; }
+  .addr { margin-top: 12px; font-size: .92rem; }
+  .addr span { color: var(--ink-soft); display: block; font-size: .82rem; }
+  .addr a { color: var(--ext); font-weight: 600; margin-left: 4px; }
+  .state-box { border-left-width: 10px; border-left-color: var(--signal); padding: 20px 20px 22px; }
+  .state-box h2 { margin: 0 0 14px; font-size: 2.1rem; letter-spacing: -0.02em; line-height: 1.1; }
+  .state-box .figure strong { font-size: 1.9rem; }
+
+  /* Connector lines to regions */
+  .stem { width: 2px; height: 26px; background: var(--ink); margin: 0 auto; }
+  .regions { display: flex; gap: 14px; padding-top: 26px; overflow-x: auto; padding-bottom: 6px; }
+  .region-slot { position: relative; flex: 1 0 128px; }
+  .region-slot::before { content: ""; position: absolute; top: -26px; left: calc(50% - 1px); width: 2px; height: 26px; background: var(--ink); }
+  .region-slot::after { content: ""; position: absolute; top: -26px; left: -8px; right: -8px; height: 2px; background: var(--ink); }
+  .region-slot:first-child::after { left: 50%; }
+  .region-slot:last-child::after { right: 50%; }
+  .region-slot:only-child::after { display: none; }
+  .region-btn {
+    display: block; width: 100%; height: 100%; text-align: left; background: var(--panel);
+    border: 2px solid var(--ink); border-radius: var(--radius); padding: 12px 14px;
+  }
+  .region-btn:hover { background: #fff6dc; }
+  .region-btn.selected { background: var(--ink); color: #fff; }
+  .region-btn .rname { display: block; font-weight: 700; margin-bottom: 4px; line-height: 1.2; }
+  .region-btn .rmeta { display: block; font-size: .85rem; color: var(--ink-soft); }
+  .region-btn.selected .rmeta { color: #a9bac5; }
+  .region-slot.add .region-btn { border-style: dashed; color: var(--ext); font-weight: 600; background: transparent; }
+
+  /* Many regions: stack them down the left with a trunk line instead of scrolling sideways */
+  .regions.stack { flex-direction: column; gap: 12px; padding: 0 0 6px 26px; margin-left: 20px; overflow: visible; }
+  .stack .region-slot { flex: none; }
+  .stack .region-slot::before { top: 50%; left: -26px; width: 26px; height: 2px; margin-top: -1px; }
+  .stack .region-slot::after { top: -12px; bottom: 50%; left: -26px; right: auto; width: 2px; height: auto; }
+  .stack .region-slot:first-child::after { left: -26px; top: 0; right: auto; }
+  .stack .region-slot:last-child::after { right: auto; }
+  .stack .region-slot:only-child::after { display: block; }
+
+  /* Offices (middle) */
+  .list { list-style: none; margin: 0; padding: 0; }
+  .office-btn {
+    display: block; width: 100%; text-align: left; background: var(--panel); border: 0;
+    border-bottom: 1px solid var(--line); padding: 14px 18px; border-left: 8px solid transparent;
+  }
+  .list li:last-child .office-btn { border-bottom: 0; }
+  .office-btn:hover { background: #fff6dc; }
+  .office-btn.selected { background: #fff3cf; border-left-color: var(--signal); }
+  .office-btn .oname { display: block; font-weight: 700; font-size: 1.05rem; }
+  .office-btn .ometa { display: block; color: var(--ink-soft); font-size: .88rem; margin-top: 2px; }
+  .office-btn .ometa b { color: var(--ext); font-variant-numeric: tabular-nums; }
+
+  /* People (right) */
+  .person { display: grid; grid-template-columns: 5rem 1fr; gap: 4px 12px; padding: 13px 18px; border-bottom: 1px solid var(--line); align-items: baseline; }
+  .list li:last-child.person, .list li:last-child .person { border-bottom: 0; }
+  .pext { font-size: 1.4rem; font-weight: 700; color: var(--ext); font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .pname { font-weight: 600; }
+  .prole { color: var(--ink-soft); font-size: .88rem; }
+  .psoft { color: var(--ink-soft); font-size: .88rem; }
+  .psoft b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .dup { color: var(--warn); font-size: .78rem; font-weight: 600; display: block; }
+  .pinfo { min-width: 0; }
+
+  .empty { padding: 26px 18px; color: var(--ink-soft); text-align: center; }
+  .box.dashed { border-style: dashed; }
+
+  .actions, .bar { display: flex; gap: 6px; flex-wrap: wrap; }
+  .bar { padding: 12px 18px; }
+  .act { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 4px 9px; font-size: .82rem; }
+  .act:hover { background: var(--paper); }
+  .act.danger { color: var(--warn); border-color: #e3b9b6; }
+  .act.add { border-color: var(--ext); color: var(--ext); font-weight: 600; }
+  .edit-only { display: none !important; }
+  body.editing .edit-only { display: flex !important; }
+  .person .actions { grid-column: 2; margin-top: 4px; }
+
+  .result-list { max-width: 1400px; margin: 18px auto 40px; padding: 0 24px; }
+  .result-list .box { overflow: hidden; }
+  .result { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 12px 18px; }
+  .result:last-child { border-bottom: 0; }
+  .result:hover { background: #fff6dc; }
+  .result .where { font-size: .85rem; color: var(--ink-soft); }
+  .result .who { font-weight: 600; }
+  .result .rext { font-weight: 700; color: var(--ext); font-variant-numeric: tabular-nums; margin-left: 8px; }
+
+  @media (max-width: 1000px) {
+    .board { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    .states, .board, .result-list { padding-left: 14px; padding-right: 14px; }
+    .topbar { padding: 12px 14px; }
+  }
+
+  /* ---------- Dialog ---------- */
+  dialog { border: 0; border-radius: 8px; padding: 0; width: min(440px, 92vw); box-shadow: 0 20px 60px rgba(10,20,30,.35); color: var(--ink); }
+  dialog::backdrop { background: rgba(10,20,30,.5); }
+  .dlg-body { padding: 22px; }
+  .dlg-body h2 { margin: 0 0 14px; font-size: 1.2rem; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: .88rem; font-weight: 600; margin-bottom: 4px; }
+  .field .hint { font-size: .8rem; color: var(--ink-soft); margin-top: 3px; }
+  .field textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; resize: vertical; }
+  .field input[type="color"] { height: 42px; padding: 3px; }
+  .field input { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+  .dlg-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+  .dlg-foot .btn { border-color: var(--line); color: var(--ink); }
+  .dlg-foot .btn:hover { background: var(--paper); }
+  .dlg-foot .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: var(--radius); font-size: .9rem; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .toast.show { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<div class="mapbg"><iframe id="mapFrame" title="Map of the selected location" referrerpolicy="no-referrer-when-downgrade" src="about:blank"></iframe></div>
+<div id="mapVeil"></div>
+<div class="explore-bar" id="exploreBar">
+  <span id="exploreText"></span>
+  <a id="exploreLink" href="#" target="_blank" rel="noopener">Open in Google Maps</a>
+  <button id="exploreBack" class="btn">Back to directory</button>
+</div>
+
+<header class="topbar">
+  <div class="brand">Call Tree<small>State phone directory</small></div>
+  <span id="status" class="status wait" role="status">Connecting…</span>
+  <input id="search" class="search" type="search" placeholder="Search name, extension, or office" aria-label="Search the directory">
+  <div class="tools">
+    <button id="editToggle" class="btn" aria-pressed="false">Edit mode</button>
+    <button id="mapToggle" class="btn" aria-pressed="true">Map background: On</button>
+    <button id="exploreBtn" class="btn">Explore map</button>
+    <button id="exportBtn" class="btn">Export data</button>
+    <button id="importBtn" class="btn">Import data</button>
+    <button id="resetBtn" class="btn">Reset to sample</button>
+    <input id="importFile" type="file" accept="application/json" hidden>
+  </div>
+</header>
+
+<div class="states" id="states"></div>
+<main id="main"></main>
+
+<dialog id="dlg">
+  <form id="dlgForm" class="dlg-body" autocomplete="off">
+    <h2 id="dlgTitle"></h2>
+    <div id="dlgFields"></div>
+    <div class="dlg-foot">
+      <button type="button" class="btn" id="dlgCancel">Cancel</button>
+      <button type="submit" class="btn primary">Save</button>
+    </div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+/* =====================================================================
+   0) FIREBASE SETTINGS
+   Your project's web app settings. If the apiKey is ever replaced with a
+   PASTE_... placeholder, the page runs in "local only" mode instead.
+   ===================================================================== */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAS7tPmnfaY0kUT6J-_zFo1-oMfVhgy8LE",
+  authDomain: "btyphonebook.firebaseapp.com",
+  databaseURL: "https://btyphonebook-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "btyphonebook",
+  storageBucket: "btyphonebook.firebasestorage.app",
+  messagingSenderId: "903238128265",
+  appId: "1:903238128265:web:11eb4c7e14c3149e08ac58"
+};
+const CLOUD = !!FIREBASE_CONFIG.apiKey && !FIREBASE_CONFIG.apiKey.startsWith("PASTE");
+const DB_PATH = "calltree";
+
+/* =====================================================================
+   1) YOUR DATA
+   Edit this block to change the defaults, or use "Edit mode" in the page
+   to add states, regions, offices and people. Edits are saved in your own
+   browser; use "Export data" and paste the result over DEFAULT_DATA to
+   make them the permanent defaults for everyone.
+   Names and logos come from your screenshots. Phone numbers, extensions and
+   addresses are blank until you add them in Edit mode.
+   ===================================================================== */
+const DEFAULT_DATA = {
+  "states": [
+    {
+      "id": "ak",
+      "name": "Alaska",
+      "code": "AK",
+      "color": "#cfe4e4",
+      "mainNumber": "",
+      "softphoneExt": "",
+      "logos": [
+        {
+          "name": "btyDENTAL",
+          "src": "images/bty-dental-ak.png"
+        },
+        {
+          "name": "Glacier Dental",
+          "src": "images/glacier-dental.png"
+        },
+        {
+          "name": "Eagle River Smiles",
+          "src": "images/eagle-river-smiles.png"
+        }
+      ],
+      "regions": [
+        {
+          "id": "ak-all",
+          "name": "All offices",
+          "offices": [
+            {
+              "id": "ak-bty",
+              "name": "btyDENTAL",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ca",
+      "name": "California",
+      "code": "CA",
+      "color": "#fde4d6",
+      "mainNumber": "",
+      "softphoneExt": "",
+      "logos": [
+        {
+          "name": "Man Dental",
+          "src": "images/man-dental.png"
+        },
+        {
+          "name": "QH Dental",
+          "src": "images/qh-dental.png"
+        },
+        {
+          "name": "Santa Paula Dental Care",
+          "src": "images/santa-paula-dental-care.png"
+        },
+        {
+          "name": "Tesoro Dental",
+          "src": "images/tesoro-dental.png"
+        }
+      ],
+      "regions": [
+        {
+          "id": "ca-man",
+          "name": "Man Dental Group",
+          "offices": [
+            {
+              "id": "ca-chino",
+              "name": "Man Dental - Chino Hills",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "ca-wcov",
+              "name": "Man Dental - West Covina",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "ca-qh",
+              "name": "QH Dental",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            }
+          ]
+        },
+        {
+          "id": "ca-kim",
+          "name": "Dr.KIM/Park Dental Group",
+          "offices": [
+            {
+              "id": "ca-tesoro",
+              "name": "Tesoro Dental",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "ca-santapaula",
+              "name": "Santa Paula Dental Care",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wa",
+      "name": "Washington",
+      "code": "WA",
+      "color": "#f1f2f4",
+      "mainNumber": "",
+      "softphoneExt": "",
+      "logos": [
+        {
+          "name": "btyDENTAL",
+          "src": "images/bty-dental-wa.png"
+        }
+      ],
+      "regions": [
+        {
+          "id": "wa-nw",
+          "name": "Northwest Region",
+          "offices": [
+            {
+              "id": "wa-arl",
+              "name": "Arlington Family Dentistry",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "wa-lyn",
+              "name": "btyDENTAL Lynnwood",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "wa-alki",
+              "name": "Alki Dental",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "wa-sbs",
+              "name": "Smile by the Station Dentistry",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "wa-ald",
+              "name": "Alder-Lynn Family Dentistry",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "wa-edm",
+              "name": "Edmonds Dental Care",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "wa-soft",
+              "name": "Soft Care Dental",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            }
+          ]
+        },
+        {
+          "id": "wa-ne",
+          "name": "Northeast Region",
+          "offices": [
+            {
+              "id": "wa-bel",
+              "name": "btyDENTAL Bellevue",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "wa-belred",
+              "name": "Bel-Red Dental",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "wa-newp",
+              "name": "Newport Dental",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "wa-ortho",
+              "name": "Washington Orthodontics",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "wa-lov",
+              "name": "Loving Dentistry",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "wa-blue",
+              "name": "BluePeak Dental",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            }
+          ]
+        },
+        {
+          "id": "wa-ce",
+          "name": "Central Region",
+          "offices": [
+            {
+              "id": "wa-fwd",
+              "name": "Federal Way Dental",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "wa-wd",
+              "name": "Washington Dental",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "wa-btyfw",
+              "name": "btyDENTAL Federal Way",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            }
+          ]
+        },
+        {
+          "id": "wa-se",
+          "name": "Southeast Region",
+          "offices": [
+            {
+              "id": "wa-sum",
+              "name": "btyDENTAL Sumner",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "wa-bon",
+              "name": "btyDENTAL Bonney Lake",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "wa-sun",
+              "name": "Sunrise Dental of Puyallup",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "wa-sh",
+              "name": "South Hill Family Dentistry",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "wa-btypuy",
+              "name": "btyDENTAL Puyallup",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "wa-fro",
+              "name": "Frontier Family Dental",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            }
+          ]
+        },
+        {
+          "id": "wa-sw",
+          "name": "Southwest Region",
+          "offices": [
+            {
+              "id": "wa-tac",
+              "name": "btyDENTAL Tacoma",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "wa-up",
+              "name": "University Place Smiles",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "wa-dup",
+              "name": "btyDENTAL DuPont",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "wa-acc",
+              "name": "Access Dental",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nv",
+      "name": "Nevada",
+      "code": "NV",
+      "color": "#e5f4fa",
+      "mainNumber": "",
+      "softphoneExt": "",
+      "logos": [
+        {
+          "name": "SmileOn Dentistry",
+          "src": "images/smileon-dentistry.png"
+        },
+        {
+          "name": "American Dental Center",
+          "src": "images/american-dental-center.png"
+        },
+        {
+          "name": "Wigwam Dental",
+          "src": "images/wigwam-dental.png"
+        },
+        {
+          "name": "Desert Palms Dental",
+          "src": "images/desert-palms-dental.png"
+        },
+        {
+          "name": "Hollywood Smile Dental",
+          "src": "images/hollywood-smile-dental.png"
+        }
+      ],
+      "regions": [
+        {
+          "id": "nv-all",
+          "name": "All offices",
+          "offices": [
+            {
+              "id": "nv-smileon",
+              "name": "SmileOn Dentistry",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "nv-adc",
+              "name": "American Dental Center",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "nv-wig",
+              "name": "Wigwam Dental Care",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "nv-desert",
+              "name": "Desert Palms Dental",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            },
+            {
+              "id": "nv-holly",
+              "name": "Hollywood Smile Dental",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mi",
+      "name": "Michigan",
+      "code": "MI",
+      "color": "#e2effa",
+      "mainNumber": "",
+      "softphoneExt": "",
+      "logos": [
+        {
+          "name": "New Haven Family Dental",
+          "src": "images/new-haven-family-dental.png"
+        }
+      ],
+      "regions": [
+        {
+          "id": "mi-all",
+          "name": "All offices",
+          "offices": [
+            {
+              "id": "mi-nh",
+              "name": "New Haven Family Dental",
+              "phone": "",
+              "softphoneExt": "",
+              "address": "",
+              "people": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+};
+
+/* =====================================================================
+   2) STORAGE: shared Firebase database, or this browser only
+   ===================================================================== */
+const STORE_KEY = "calltree-data-v1";
+let dbRef = null, cloudReady = false, pendingRemote = null, dlgSubmitted = false;
+
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+/* Firebase drops empty lists and turns lists into objects; rebuild the shape the page expects */
+const toArr = (v) => Array.isArray(v) ? v.filter(Boolean) : (v && typeof v === "object" ? Object.values(v) : []);
+function fixData(d) {
+  const out = { states: toArr(d && d.states) };
+  out.states.forEach((s) => {
+    s.regions = toArr(s.regions);
+    s.logos = toArr(s.logos);
+    s.regions.forEach((r) => { r.offices = toArr(r.offices); r.offices.forEach((o) => { o.people = toArr(o.people); }); });
+  });
+  return out;
+}
+
+function loadLocal() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) { const p = JSON.parse(raw); if (p && Array.isArray(p.states)) return fixData(p); }
+  } catch (e) {}
+  return clone(DEFAULT_DATA);
+}
+
+let data = CLOUD ? { states: [] } : loadLocal();
+
+function setStatus(text, cls) { const s = $("#status"); s.textContent = text; s.className = "status " + cls; }
+
+function saveData() {
+  if (CLOUD) {
+    if (!cloudReady) { toast("Not connected yet. Try again in a moment."); return; }
+    set(dbRef, { ...clone(data), updatedAt: Date.now() }).catch((err) => {
+      setStatus("Save failed", "bad"); toast("Could not save: " + err.message);
+    });
+  } else {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); }
+    catch (e) { toast("Could not save in this browser. Use Export data to keep your changes."); }
+  }
+}
+
+function applyRemote(incoming) {
+  if (JSON.stringify(incoming) === JSON.stringify(data)) return;   // our own save echoing back
+  data = incoming; render();
+}
+
+async function initCloud() {
+  setStatus("Connecting…", "wait");
+  try {
+    const app = initializeApp(FIREBASE_CONFIG);
+    await signInAnonymously(getAuth(app));
+    dbRef = ref(getDatabase(app), DB_PATH);
+    onValue(dbRef, (snap) => {
+      const first = !cloudReady;
+      cloudReady = true; setStatus("Live · shared with everyone", "ok");
+      if (!snap.exists()) {                       // brand new database: start with the sample data
+        data = clone(DEFAULT_DATA); saveData(); render(); return;
+      }
+      const incoming = fixData(snap.val());
+      if (dlg.open) { pendingRemote = incoming; return; }   // don't swap data under an open form
+      if (first) { data = incoming; render(); } else applyRemote(incoming);
+    }, (err) => { setStatus("No access", "bad"); toast("Database refused access: " + err.message); });
+  } catch (err) {
+    setStatus("Offline", "bad"); toast("Could not connect to Firebase: " + err.message);
+  }
+}
+
+/* =====================================================================
+   3) HELPERS
+   ===================================================================== */
+const $ = (s) => document.querySelector(s);
+const uid = (p) => p + "-" + Math.random().toString(36).slice(2, 8);
+function esc(v) {
+  return String(v == null ? "" : v).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("show"), 2800);
+}
+const getState  = (sid) => data.states.find((s) => s.id === sid);
+const getRegion = (sid, rid) => (getState(sid)?.regions || []).find((r) => r.id === rid);
+const getOffice = (sid, rid, oid) => (getRegion(sid, rid)?.offices || []).find((o) => o.id === oid);
+const countRegion = (r) => r.offices.reduce((n, o) => n + o.people.length, 0);
+const countState  = (s) => s.regions.reduce((n, r) => n + countRegion(r), 0);
+const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+
+let selSid = null, selRid = null, selOid = null, editing = false;
+let mapOn = true, exploring = false, lastQuery = null;
+try { mapOn = localStorage.getItem("calltree-map") !== "off"; } catch (e) {}
+
+const logosToText = (arr) => toArr(arr).map((l) => `${l.name} | ${l.src}`).join("\n");
+const textToLogos = (t) => String(t || "").split("\n").map((x) => x.trim()).filter(Boolean).map((line) => {
+  const i = line.indexOf("|");
+  return i > -1 ? { name: line.slice(0, i).trim(), src: line.slice(i + 1).trim() } : { name: "Logo", src: line };
+}).filter((l) => l.src);
+const mapsLink = (q) => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q);
+
+/* What the map should show: the office address if set, else the office name + state */
+function mapQuery() {
+  const s = getState(selSid); if (!s) return "";
+  const r = getRegion(selSid, selRid), o = r && getOffice(selSid, selRid, selOid);
+  if (o) return o.address ? o.address : `${o.name}, ${s.name}`;
+  return `${s.name}, USA`;
+}
+
+/* Page colour follows the state; map background follows the selected office */
+function updateTheme() {
+  const s = getState(selSid);
+  document.documentElement.style.setProperty("--bg", (s && s.color) || "#edf1f3");
+  const on = mapOn || exploring, q = mapQuery();
+  document.body.classList.toggle("map-off", !on);
+  const frame = $("#mapFrame");
+  if (on && q) {
+    if (q !== lastQuery) { frame.src = "https://www.google.com/maps?q=" + encodeURIComponent(q) + "&output=embed"; lastQuery = q; }
+  } else if (!on && lastQuery !== null) { frame.src = "about:blank"; lastQuery = null; }
+  $("#exploreText").textContent = q;
+  $("#exploreLink").href = mapsLink(q);
+  const t = $("#mapToggle"); t.textContent = "Map background: " + (mapOn ? "On" : "Off");
+  t.classList.toggle("on", mapOn); t.setAttribute("aria-pressed", String(mapOn));
+}
+function setExplore(v) { exploring = v; document.body.classList.toggle("explore", v); updateTheme(); }
+
+/* Keep the selection valid: always show something if it exists */
+function normalize() {
+  const s = getState(selSid) || data.states[0] || null;
+  selSid = s ? s.id : null;
+  const r = s ? (s.regions.find((x) => x.id === selRid) || s.regions[0] || null) : null;
+  selRid = r ? r.id : null;
+  const o = r ? (r.offices.find((x) => x.id === selOid) || r.offices[0] || null) : null;
+  selOid = o ? o.id : null;
+}
+
+function dupExts(s) {
+  const seen = {}, dups = new Set();
+  s.regions.forEach((r) => r.offices.forEach((o) => o.people.forEach((p) => {
+    if (!p.ext) return;
+    if (seen[p.ext]) dups.add(p.ext); else seen[p.ext] = 1;
+  })));
+  return dups;
+}
+function figure(label, value) {
+  return `<div class="figure"><span>${esc(label)}</span><strong class="${value ? "" : "missing"}">${value ? esc(value) : "Not set"}</strong></div>`;
+}
+
+/* =====================================================================
+   4) RENDER
+   ===================================================================== */
+function renderStates() {
+  $("#states").innerHTML =
+    `<span class="states-label">State</span>` +
+    data.states.map((s) => `<button class="chip ${s.id === selSid ? "selected" : ""}" data-act="pick-state" data-sid="${esc(s.id)}">${esc(s.name)}</button>`).join("") +
+    `<button class="act add edit-only" data-act="add-state">+ Add state</button>`;
+}
+
+function renderBoard() {
+  const main = $("#main");
+  const s = getState(selSid);
+  if (!s) {
+    main.innerHTML = `<div class="board"><div class="box"><div class="empty">${CLOUD && !cloudReady ? "Loading the directory…" : "No states yet. Turn on Edit mode and add one."}</div></div></div>`;
+    return;
+  }
+  const r = getRegion(s.id, selRid);
+  const o = r && getOffice(s.id, r.id, selOid);
+  const dups = dupExts(s);
+
+  /* LEFT: state box + connector + region boxes */
+  const regionBtns = s.regions.map((x) => `
+    <div class="region-slot">
+      <button class="region-btn ${x.id === selRid ? "selected" : ""}" data-act="pick-region" data-rid="${esc(x.id)}">
+        <span class="rname">${esc(x.name)}</span>
+        <span class="rmeta">${plural(x.offices.length, "office")}</span>
+        <span class="rmeta">${plural(countRegion(x), "person").replace("persons", "people")}</span>
+      </button>
+    </div>`).join("");
+
+  const stack = s.regions.length + (editing ? 1 : 0) > 3;
+  const left = `
+    <div>
+      <h3 class="col-title">State</h3>
+      <div class="box state-box">
+        <div class="state-top">
+          <div class="badge" aria-hidden="true">${esc(s.code || s.name.slice(0, 2).toUpperCase())}</div>
+          <div class="logos">${toArr(s.logos).map((l) => `<img src="${esc(l.src)}" alt="${esc(l.name)}" title="${esc(l.name)}" onerror="this.style.display='none'">`).join("")}</div>
+        </div>
+        <h2>${esc(s.name)}</h2>
+        <div class="figures">
+          ${figure("State main number", s.mainNumber)}
+          ${figure("State softphone ext.", s.softphoneExt)}
+        </div>
+        <div class="actions edit-only" style="margin-top:14px">
+          <button class="act" data-act="edit-state">Edit state</button>
+          <button class="act danger" data-act="del-state">Delete state</button>
+        </div>
+      </div>
+      ${(s.regions.length || editing) && !stack ? `<div class="stem"></div>` : ""}
+      <div class="regions ${stack ? "stack" : ""}" aria-label="Regions in ${esc(s.name)}">
+        ${regionBtns}
+        ${editing ? `<div class="region-slot add"><button class="region-btn" data-act="add-region">+ Add region</button></div>` : ""}
+      </div>
+      ${!s.regions.length ? `<div class="empty" style="padding-top:0">No regions yet. Turn on Edit mode to add one.</div>` : ""}
+      <div class="actions edit-only" style="margin-top:10px">
+        ${r ? `<button class="act" data-act="edit-region">Edit “${esc(r.name)}”</button><button class="act danger" data-act="del-region">Delete “${esc(r.name)}”</button>` : ""}
+      </div>
+    </div>`;
+
+  /* MIDDLE: offices of the selected region */
+  const officeItems = r ? r.offices.map((x) => `
+      <li><button class="office-btn ${x.id === selOid ? "selected" : ""}" data-act="pick-office" data-oid="${esc(x.id)}">
+        <span class="oname">${esc(x.name)}</span>
+        ${x.address ? `<span class="ometa">${esc(x.address)}</span>` : ""}
+        <span class="ometa">Line <b>${esc(x.phone || "not set")}</b></span>
+        <span class="ometa">${plural(x.people.length, "person").replace("persons", "people")}</span>
+      </button></li>`).join("") : "";
+
+  const middle = `
+    <div>
+      <h3 class="col-title">Offices</h3>
+      <div class="box">
+        <div class="box-head">
+          <h2>${r ? esc(r.name) : "No region selected"}</h2>
+          <div class="sub" style="margin:0">${r ? plural(r.offices.length, "office") : "Pick a region on the left."}</div>
+        </div>
+        ${r && r.offices.length ? `<ul class="list">${officeItems}</ul>` : `<div class="empty">${r ? "No offices in this region yet." : "Offices will appear here."}</div>`}
+        ${r ? `<div class="bar edit-only"><button class="act add" data-act="add-office">+ Add office</button></div>` : ""}
+      </div>
+    </div>`;
+
+  /* RIGHT: people in the selected office */
+  const people = o ? o.people.map((p) => `
+      <li class="person">
+        <div class="pext">${esc(p.ext)}</div>
+        <div class="pinfo">
+          <div class="pname">${esc(p.name)}</div>
+          ${p.role ? `<div class="prole">${esc(p.role)}</div>` : ""}
+          <div class="psoft">Softphone <b>${p.softphone ? esc(p.softphone) : "–"}</b></div>
+          ${dups.has(p.ext) ? `<span class="dup">Duplicate extension in ${esc(s.name)}</span>` : ""}
+        </div>
+        <div class="actions edit-only">
+          <button class="act" data-act="edit-person" data-pid="${esc(p.id)}">Edit</button>
+          <button class="act danger" data-act="del-person" data-pid="${esc(p.id)}">Delete</button>
+        </div>
+      </li>`).join("") : "";
+
+  const right = `
+    <div>
+      <h3 class="col-title">Extensions</h3>
+      <div class="box">
+        <div class="box-head">
+          <h2>${o ? esc(o.name) : "No office selected"}</h2>
+          ${o ? `<div class="figures">${figure("Office line", o.phone)}${figure("Softphone ext.", o.softphoneExt)}</div>
+            <div class="addr"><span>Address</span>${o.address ? esc(o.address) : "Not set yet. Add it in Edit mode."} <a href="${esc(mapsLink(mapQuery()))}" target="_blank" rel="noopener">Open in Google Maps</a></div>` : `<div class="sub" style="margin:0">Pick an office to see who holds each extension.</div>`}
+          ${o ? `<div class="actions edit-only" style="margin-top:12px"><button class="act" data-act="edit-office">Edit office</button><button class="act danger" data-act="del-office">Delete office</button></div>` : ""}
+        </div>
+        ${o && o.people.length ? `<ul class="list">${people}</ul>` : `<div class="empty">${o ? "No one is listed in this office yet." : "Extensions will appear here."}</div>`}
+        ${o ? `<div class="bar edit-only"><button class="act add" data-act="add-person">+ Add person</button></div>` : ""}
+      </div>
+    </div>`;
+
+  main.innerHTML = `<div class="board">${left}${middle}${right}</div>`;
+}
+
+function renderSearch(q) {
+  const hits = [];
+  data.states.forEach((s) => s.regions.forEach((r) => r.offices.forEach((o) => {
+    const officeMatch = [o.name, o.phone, o.softphoneExt].some((v) => (v || "").toLowerCase().includes(q));
+    o.people.forEach((p) => {
+      if (officeMatch || [p.name, p.role, p.ext, p.softphone].some((v) => (v || "").toLowerCase().includes(q))) hits.push({ s, r, o, p });
+    });
+    if (officeMatch && !o.people.length) hits.push({ s, r, o, p: null });
+  })));
+  $("#main").innerHTML = `<div class="result-list"><div class="box">` + (hits.length ? hits.map((h) => `
+    <button class="result" data-act="goto" data-sid="${esc(h.s.id)}" data-rid="${esc(h.r.id)}" data-oid="${esc(h.o.id)}">
+      <div class="who">${h.p ? esc(h.p.name) : esc(h.o.name)}${h.p ? `<span class="rext">${esc(h.p.ext)}</span>` : ""}</div>
+      <div class="where">${h.p && h.p.role ? esc(h.p.role) + " · " : ""}${esc(h.o.name)} · ${esc(h.r.name)} · ${esc(h.s.name)}</div>
+    </button>`).join("") : `<div class="empty">Nothing matches “${esc(q)}”. Try a name, an extension number, or an office.</div>`) + `</div></div>`;
+}
+
+function render() {
+  normalize();
+  renderStates();
+  const q = $("#search").value.trim().toLowerCase();
+  if (q) renderSearch(q); else renderBoard();
+  updateTheme();
+}
+
+/* =====================================================================
+   5) FORM DIALOG (used for every add / edit)
+   ===================================================================== */
+const dlg = $("#dlg");
+let dlgSave = null;
+function openForm(title, fields, values, onSave) {
+  $("#dlgTitle").textContent = title;
+  $("#dlgFields").innerHTML = fields.map((f) => {
+    const v = (values || {})[f.name] || (f.type === "color" ? "#edf1f3" : "");
+    const common = `id="f-${f.name}" name="${f.name}" placeholder="${esc(f.placeholder || "")}" ${f.required ? "required" : ""}`;
+    const control = f.type === "textarea"
+      ? `<textarea ${common} rows="4">${esc(v)}</textarea>`
+      : `<input type="${f.type || "text"}" ${common} value="${esc(v)}">`;
+    return `<div class="field"><label for="f-${f.name}">${esc(f.label)}</label>${control}${f.hint ? `<div class="hint">${esc(f.hint)}</div>` : ""}</div>`;
+  }).join("");
+  dlgSave = onSave; dlg.showModal();
+  const first = $("#dlgFields input"); if (first) first.focus();
+}
+$("#dlgForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const out = {}; new FormData(e.target).forEach((v, k) => (out[k] = String(v).trim()));
+  dlgSubmitted = true; dlg.close(); if (dlgSave) dlgSave(out);
+});
+dlg.addEventListener("close", () => {
+  if (!dlgSubmitted && pendingRemote) applyRemote(pendingRemote);   // form cancelled: catch up with changes made by others
+  pendingRemote = null; dlgSubmitted = false;
+});
+$("#dlgCancel").addEventListener("click", () => dlg.close());
+
+const F_STATE = [
+  { name: "name", label: "State name", placeholder: "e.g. Oregon", required: true },
+  { name: "mainNumber", label: "State main number", placeholder: "(503) 555-0100" },
+  { name: "softphoneExt", label: "State softphone extension", placeholder: "e.g. 6000" },
+  { name: "code", label: "Badge letters", placeholder: "e.g. OR" },
+  { name: "color", label: "Page background color", type: "color" },
+  { name: "logos", label: "Logos", type: "textarea", placeholder: "Company name | images/company.png",
+    hint: "One per line: name | image file or web address. Put image files in the images folder of your repository." }
+];
+const F_REGION = [{ name: "name", label: "Region name", placeholder: "e.g. Pacific Northwest", required: true }];
+const F_OFFICE = [
+  { name: "name", label: "Office name", placeholder: "e.g. Portland Office", required: true },
+  { name: "phone", label: "Office phone number", placeholder: "(503) 555-0110" },
+  { name: "softphoneExt", label: "Office softphone extension", placeholder: "e.g. 6010" },
+  { name: "address", label: "Office address", placeholder: "Street, City, State ZIP", hint: "The map background moves to this address. If left empty it searches by office name and state." }
+];
+const F_PERSON = [
+  { name: "name", label: "Name", placeholder: "Full name", required: true },
+  { name: "role", label: "Role", placeholder: "e.g. Office Manager" },
+  { name: "ext", label: "Extension number", placeholder: "e.g. 6011", required: true },
+  { name: "softphone", label: "Softphone extension", placeholder: "e.g. 6511" }
+];
+
+/* =====================================================================
+   6) CLICKS
+   ===================================================================== */
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const d = b.dataset, act = d.act;
+  const s = getState(selSid), r = s && getRegion(selSid, selRid), o = r && getOffice(selSid, selRid, selOid);
+
+  if (act === "pick-state")  { selSid = d.sid; selRid = null; selOid = null; render(); }
+  else if (act === "pick-region") { selRid = d.rid; selOid = null; render(); }
+  else if (act === "pick-office") { selOid = d.oid; render(); }
+  else if (act === "goto") { $("#search").value = ""; selSid = d.sid; selRid = d.rid; selOid = d.oid; render(); }
+
+  else if (act === "add-state") {
+    openForm("Add state", F_STATE, { color: "#edf1f3" }, (v) => {
+      const n = { id: uid("state"), name: v.name, code: v.code || v.name.slice(0, 2).toUpperCase(), color: v.color, logos: textToLogos(v.logos), mainNumber: v.mainNumber, softphoneExt: v.softphoneExt, regions: [] };
+      data.states.push(n); selSid = n.id; selRid = null; selOid = null; saveData(); render(); toast("State added");
+    });
+  }
+  else if (act === "edit-state" && s) openForm("Edit state", F_STATE, { ...s, logos: logosToText(s.logos) }, (v) => { Object.assign(s, v, { logos: textToLogos(v.logos) }); saveData(); render(); toast("State saved"); });
+  else if (act === "del-state" && s) {
+    if (confirm(`Delete ${s.name} and everything inside it?`)) { data.states = data.states.filter((x) => x.id !== s.id); selSid = null; saveData(); render(); toast("State deleted"); }
+  }
+  else if (act === "add-region" && s) {
+    openForm("Add region", F_REGION, {}, (v) => {
+      const n = { id: uid("region"), name: v.name, offices: [] };
+      s.regions.push(n); selRid = n.id; selOid = null; saveData(); render(); toast("Region added");
+    });
+  }
+  else if (act === "edit-region" && r) openForm("Edit region", F_REGION, r, (v) => { r.name = v.name; saveData(); render(); toast("Region saved"); });
+  else if (act === "del-region" && r) {
+    if (confirm(`Delete ${r.name} and all its offices?`)) { s.regions = s.regions.filter((x) => x.id !== r.id); selRid = null; selOid = null; saveData(); render(); toast("Region deleted"); }
+  }
+  else if (act === "add-office" && r) {
+    openForm("Add office", F_OFFICE, {}, (v) => {
+      const n = { id: uid("office"), name: v.name, phone: v.phone, softphoneExt: v.softphoneExt, address: v.address, people: [] };
+      r.offices.push(n); selOid = n.id; saveData(); render(); toast("Office added");
+    });
+  }
+  else if (act === "edit-office" && o) openForm("Edit office", F_OFFICE, o, (v) => { Object.assign(o, v); saveData(); render(); toast("Office saved"); });
+  else if (act === "del-office" && o) {
+    if (confirm(`Delete ${o.name} and everyone listed in it?`)) { r.offices = r.offices.filter((x) => x.id !== o.id); selOid = null; saveData(); render(); toast("Office deleted"); }
+  }
+  else if (act === "add-person" && o) {
+    openForm("Add person", F_PERSON, {}, (v) => {
+      o.people.push({ id: uid("p"), name: v.name, role: v.role, ext: v.ext, softphone: v.softphone }); saveData(); render(); toast("Person added");
+    });
+  }
+  else if (act === "edit-person" && o) {
+    const p = o.people.find((x) => x.id === d.pid);
+    if (p) openForm("Edit person", F_PERSON, p, (v) => { Object.assign(p, v); saveData(); render(); toast("Person saved"); });
+  }
+  else if (act === "del-person" && o) {
+    const p = o.people.find((x) => x.id === d.pid);
+    if (p && confirm(`Remove ${p.name} (ext. ${p.ext})?`)) { o.people = o.people.filter((x) => x.id !== p.id); saveData(); render(); toast("Person removed"); }
+  }
+});
+
+/* =====================================================================
+   7) TOP BAR
+   ===================================================================== */
+$("#search").addEventListener("input", render);
+
+$("#mapToggle").addEventListener("click", () => {
+  mapOn = !mapOn;
+  try { localStorage.setItem("calltree-map", mapOn ? "on" : "off"); } catch (e) {}
+  updateTheme();
+});
+$("#exploreBtn").addEventListener("click", () => setExplore(true));
+$("#exploreBack").addEventListener("click", () => setExplore(false));
+
+$("#editToggle").addEventListener("click", (e) => {
+  if (CLOUD && !cloudReady && !editing) { toast("Still connecting. Try again in a moment."); return; }
+  editing = !editing;
+  document.body.classList.toggle("editing", editing);
+  e.currentTarget.classList.toggle("on", editing);
+  e.currentTarget.setAttribute("aria-pressed", String(editing));
+  e.currentTarget.textContent = editing ? "Done editing" : "Edit mode";
+  render();
+});
+
+$("#exportBtn").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "call-tree-data.json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 500);
+});
+$("#importBtn").addEventListener("click", () => $("#importFile").click());
+$("#importFile").addEventListener("change", (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      if (!parsed || !Array.isArray(parsed.states)) throw new Error("bad shape");
+      if (CLOUD && !confirm("This replaces the directory for EVERYONE. Continue?")) return;
+      data = fixData(parsed); selSid = selRid = selOid = null; saveData(); render(); toast("Data imported");
+    } catch (err) { toast("That file is not a valid call tree export."); }
+  };
+  reader.readAsText(file); e.target.value = "";
+});
+$("#resetBtn").addEventListener("click", () => {
+  if (confirm("Replace everything with the sample data? Your changes in this browser will be lost.")) {
+    data = clone(DEFAULT_DATA); selSid = selRid = selOid = null; saveData(); render(); toast("Sample data restored");
+  }
+});
+
+if (CLOUD) { $("#resetBtn").hidden = true; render(); initCloud(); }
+else { setStatus("Local only · Firebase not set up", "wait"); render(); }
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "rules": {
+    "calltree": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".validate": "newData.hasChild('states') || newData.hasChild('updatedAt')"
+    }
+  }
+}
