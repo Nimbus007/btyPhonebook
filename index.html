@@ -35,7 +35,42 @@
   #mapFrame { width: 100%; height: 100%; border: 0; pointer-events: none; }
   #mapVeil { position: fixed; inset: 0; z-index: 0; background: var(--bg, var(--paper)); opacity: .72; pointer-events: none; transition: background-color .4s, opacity .3s; }
   body.map-off .mapbg, body.map-off #mapVeil { display: none; }
-  .topbar, .states, main, .result-list { position: relative; z-index: 1; }
+  .topbar, .viewtabs-wrap, .states, main, .result-list { position: relative; z-index: 1; }
+  body.explore .viewtabs-wrap { display: none; }
+  body.view-numbers .tree-only, .hide { display: none !important; }
+
+  /* ---------- Section tabs ---------- */
+  .viewtabs-wrap { background: rgba(255,255,255,.94); border-bottom: 1px solid var(--line); }
+  .viewtabs { display: flex; align-items: center; gap: 2px; max-width: 1400px; margin: 0 auto; padding: 0 24px; overflow-x: auto; }
+  .vtab { background: none; border: 0; border-bottom: 4px solid transparent; padding: 13px 16px 9px; font-weight: 600; color: var(--ink-soft); white-space: nowrap; }
+  .vtab:hover { color: var(--ink); }
+  .vtab.selected { color: var(--ink); border-bottom-color: var(--signal); }
+  .vcount { margin-left: 8px; font-size: .78rem; font-weight: 600; background: var(--paper); color: var(--ink-soft); border-radius: 999px; padding: 1px 8px; }
+  .vtab.selected .vcount { background: var(--ink); color: #fff; }
+
+  /* ---------- Number tables ---------- */
+  .nview { max-width: 1400px; margin: 0 auto; padding: 18px 24px 40px; }
+  .nhead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 20px; margin-bottom: 12px; }
+  .nhead h2 { margin: 0; font-size: 1.6rem; letter-spacing: -0.02em; }
+  .nsub { color: var(--ink-soft); font-size: .92rem; }
+  .ntable { width: 100%; border-collapse: collapse; min-width: 640px; }
+  .ntable th { background: #f3f5f7; text-align: left; padding: 0; border-bottom: 2px solid var(--ink); font-size: .85rem; }
+  .ntable th.plain { padding: 12px 18px; color: var(--ink-soft); }
+  .sortbtn { background: none; border: 0; width: 100%; text-align: left; padding: 12px 18px; font-weight: 600; color: var(--ink-soft); }
+  .sortbtn:hover { color: var(--ink); background: #e9edf0; }
+  .sortbtn .arrow { margin-left: 6px; opacity: .55; }
+  th[aria-sort="ascending"] .sortbtn, th[aria-sort="descending"] .sortbtn { color: var(--ink); }
+  th[aria-sort="ascending"] .arrow, th[aria-sort="descending"] .arrow { opacity: 1; color: var(--ext); }
+  .ntable td { padding: 13px 18px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  .ntable tr:last-child td { border-bottom: 0; }
+  .ntable tbody tr:hover { background: #fff6dc; }
+  .ntable .npractice { font-weight: 600; color: #1d3f9e; }
+  .ntable .nname { font-weight: 600; }
+  .ntable .next { font-weight: 700; color: var(--ext); font-variant-numeric: tabular-nums; font-size: 1.05rem; }
+  .ntable .nphone a { color: var(--ink); text-decoration: none; font-variant-numeric: tabular-nums; font-weight: 500; }
+  .ntable .nphone a:hover { text-decoration: underline; }
+  .ntable .nnote { color: var(--ink-soft); }
+  body.editing td.edit-only, body.editing th.edit-only { display: table-cell !important; }
   body.explore #mapVeil { opacity: 0; }
   body.explore #mapFrame { pointer-events: auto; }
   body.explore .states, body.explore main { display: none; }
@@ -184,7 +219,7 @@
     .board { grid-template-columns: 1fr; }
   }
   @media (max-width: 640px) {
-    .states, .board, .result-list { padding-left: 14px; padding-right: 14px; }
+    .states, .board, .result-list, .nview, .viewtabs { padding-left: 14px; padding-right: 14px; }
     .topbar { padding: 12px 14px; }
   }
 
@@ -198,6 +233,7 @@
   .field .hint { font-size: .8rem; color: var(--ink-soft); margin-top: 3px; }
   .field textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; resize: vertical; }
   .field input[type="color"] { height: 42px; padding: 3px; }
+  .field select { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
   .field input { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
   .dlg-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
   .dlg-foot .btn { border-color: var(--line); color: var(--ink); }
@@ -221,11 +257,11 @@
 <header class="topbar">
   <div class="brand">Call Tree<small>State phone directory</small></div>
   <span id="status" class="status wait" role="status">Connecting…</span>
-  <input id="search" class="search" type="search" placeholder="Search name, extension, or office" aria-label="Search the directory">
+  <input id="search" class="search" type="search" placeholder="Search name, extension, number or office" aria-label="Search the directory">
   <div class="tools">
     <button id="editToggle" class="btn" aria-pressed="false">Edit mode</button>
-    <button id="mapToggle" class="btn" aria-pressed="true">Map background: On</button>
-    <button id="exploreBtn" class="btn">Explore map</button>
+    <button id="mapToggle" class="btn tree-only" aria-pressed="true">Map background: On</button>
+    <button id="exploreBtn" class="btn tree-only">Explore map</button>
     <button id="exportBtn" class="btn">Export data</button>
     <button id="backupBtn" class="btn edit-only">Restore backup</button>
     <button id="importBtn" class="btn">Import data</button>
@@ -234,6 +270,7 @@
   </div>
 </header>
 
+<div class="viewtabs-wrap" id="viewTabsWrap"><div class="viewtabs" id="viewTabs" role="tablist" aria-label="Directory sections"></div></div>
 <div class="states" id="states"></div>
 <main id="main"></main>
 
@@ -764,6 +801,152 @@ const DEFAULT_DATA = {
         }
       ]
     }
+  ],
+  "tabs": [
+    {
+      "id": "pbn",
+      "label": "PBN Designated Number",
+      "group": "Practice"
+    },
+    {
+      "id": "weave",
+      "label": "Weave Designated Number",
+      "group": "Practice"
+    },
+    {
+      "id": "provider",
+      "label": "Provider Number",
+      "group": "Practice"
+    },
+    {
+      "id": "dso",
+      "label": "DSO Number",
+      "group": "DSO"
+    },
+    {
+      "id": "dsodirect",
+      "label": "DSO Direct Contact",
+      "group": "DSO"
+    }
+  ],
+  "numbers": [
+    {
+      "id": "pbn-109",
+      "tab": "pbn",
+      "practice": "bty Test Acct",
+      "name": "Athena Averill Morato",
+      "ext": "109",
+      "phone": "(425) 386-5307",
+      "note": ""
+    },
+    {
+      "id": "pbn-101",
+      "tab": "pbn",
+      "practice": "bty Test Acct",
+      "name": "Aubrey Gruta",
+      "ext": "101",
+      "phone": "(425) 484-6734",
+      "note": ""
+    },
+    {
+      "id": "pbn-111",
+      "tab": "pbn",
+      "practice": "bty Test Acct",
+      "name": "Cherry Lyn Agojo",
+      "ext": "111",
+      "phone": "(253) 323-7220",
+      "note": ""
+    },
+    {
+      "id": "pbn-104",
+      "tab": "pbn",
+      "practice": "bty Test Acct",
+      "name": "Frithzy Villares",
+      "ext": "104",
+      "phone": "(253) 528-7340",
+      "note": ""
+    },
+    {
+      "id": "pbn-107",
+      "tab": "pbn",
+      "practice": "bty Test Acct",
+      "name": "Imma Lumantas",
+      "ext": "107",
+      "phone": "(253) 364-7588",
+      "note": ""
+    },
+    {
+      "id": "pbn-106",
+      "tab": "pbn",
+      "practice": "bty Test Acct",
+      "name": "Jessabel Huagon",
+      "ext": "106",
+      "phone": "(279) 240-4974",
+      "note": ""
+    },
+    {
+      "id": "pbn-108",
+      "tab": "pbn",
+      "practice": "bty Test Acct",
+      "name": "John Michael Bo",
+      "ext": "108",
+      "phone": "(425) 440-7563",
+      "note": ""
+    },
+    {
+      "id": "pbn-103",
+      "tab": "pbn",
+      "practice": "bty Test Acct",
+      "name": "Karl Dilao",
+      "ext": "103",
+      "phone": "(206) 593-3273",
+      "note": ""
+    },
+    {
+      "id": "pbn-110",
+      "tab": "pbn",
+      "practice": "bty Test Acct",
+      "name": "Mary Anne Amular",
+      "ext": "110",
+      "phone": "(425) 382-7198",
+      "note": ""
+    },
+    {
+      "id": "pbn-105",
+      "tab": "pbn",
+      "practice": "bty Test Acct",
+      "name": "Movic Secong Jr",
+      "ext": "105",
+      "phone": "(775) 306-9837",
+      "note": ""
+    },
+    {
+      "id": "pbn-102",
+      "tab": "pbn",
+      "practice": "bty Test Acct",
+      "name": "Shryll Art Ando",
+      "ext": "102",
+      "phone": "(253) 528-5529",
+      "note": ""
+    },
+    {
+      "id": "pbn-100",
+      "tab": "pbn",
+      "practice": "bty Test Acct",
+      "name": "Sophia Regula",
+      "ext": "100",
+      "phone": "(253) 683-7345",
+      "note": ""
+    },
+    {
+      "id": "pbn-112",
+      "tab": "pbn",
+      "practice": "bty Test Acct",
+      "name": "Vernice Roselle Cabitana",
+      "ext": "112",
+      "phone": "(425) 532-3673",
+      "note": ""
+    }
   ]
 };
 
@@ -778,7 +961,7 @@ function clone(o) { return JSON.parse(JSON.stringify(o)); }
 /* Firebase drops empty lists and turns lists into objects; rebuild the shape the page expects */
 const toArr = (v) => Array.isArray(v) ? v.filter(Boolean) : (v && typeof v === "object" ? Object.values(v) : []);
 function fixData(d) {
-  const out = { states: toArr(d && d.states) };
+  const out = { states: toArr(d && d.states), tabs: toArr(d && d.tabs), numbers: toArr(d && d.numbers) };
   out.states.forEach((s) => {
     s.regions = toArr(s.regions);
     s.logos = toArr(s.logos);
@@ -790,12 +973,12 @@ function fixData(d) {
 function loadLocal() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) { const p = JSON.parse(raw); if (p && Array.isArray(p.states)) return fixData(p); }
+    if (raw) { const p = JSON.parse(raw); if (p && Array.isArray(p.states)) { const f = fixData(p); if (!p.tabs) { f.tabs = clone(DEFAULT_DATA.tabs); f.numbers = clone(DEFAULT_DATA.numbers); } return f; } }
   } catch (e) {}
   return clone(DEFAULT_DATA);
 }
 
-let data = CLOUD ? { states: [] } : loadLocal();
+let data = CLOUD ? { states: [], tabs: [], numbers: [] } : loadLocal();
 
 function setStatus(text, cls) { const s = $("#status"); s.textContent = text; s.className = "status " + cls; }
 
@@ -804,9 +987,9 @@ function setStatus(text, cls) { const s = $("#status"); s.textContent = text; s.
    phonebook/. A save writes ONLY the records that changed, so two people
    editing at the same time can no longer wipe out each other's work. */
 const V2 = DB_PATH;
-const KINDS = ["states", "regions", "offices", "people"];
+const KINDS = ["states", "regions", "offices", "people", "tabs", "numbers"];
 const str = (v) => (v == null ? "" : String(v));
-const emptyFlat = () => ({ states: {}, regions: {}, offices: {}, people: {} });
+const emptyFlat = () => ({ states: {}, regions: {}, offices: {}, people: {}, tabs: {}, numbers: {} });
 let synced = emptyFlat();            // what the database held the last time we looked
 
 function flatten(d) {
@@ -823,6 +1006,10 @@ function flatten(d) {
       });
     });
   });
+  toArr(d.tabs).forEach((t, i) => { f.tabs[t.id] = { label: str(t.label), group: str(t.group), order: i }; });
+  toArr(d.numbers).forEach((n, i) => {
+    f.numbers[n.id] = { tab: str(n.tab), practice: str(n.practice), name: str(n.name), ext: str(n.ext), phone: str(n.phone), note: str(n.note), order: i };
+  });
   return f;
 }
 
@@ -831,7 +1018,7 @@ const byOrder = (a, b) => (Number(a.order) || 0) - (Number(b.order) || 0) || (a.
 function groupBy(list, key) { const m = {}; list.forEach((x) => { (m[x[key]] = m[x[key]] || []).push(x); }); return m; }
 function parseLogos(v) { try { return toArr(JSON.parse(v || "[]")); } catch (e) { return []; } }
 
-function build(v) {
+function buildTree(v) {
   v = v || {};
   const people  = groupBy(entries(v.people).sort(byOrder), "oid");
   const offices = groupBy(entries(v.offices).sort(byOrder), "rid");
@@ -841,6 +1028,14 @@ function build(v) {
     regions: (regions[s.id] || []).map((r) => ({ id: r.id, name: str(r.name),
       offices: (offices[r.id] || []).map((o) => ({ id: o.id, name: str(o.name), phone: str(o.phone), softphoneExt: str(o.softphoneExt), address: str(o.address),
         people: (people[o.id] || []).map((p) => ({ id: p.id, name: str(p.name), role: str(p.role), ext: str(p.ext), softphone: str(p.softphone) })) })) })) })) };
+}
+
+function build(v) {
+  v = v || {};
+  return Object.assign(buildTree(v), {
+    tabs: entries(v.tabs).sort(byOrder).map((t) => ({ id: t.id, label: str(t.label), group: str(t.group) })),
+    numbers: entries(v.numbers).sort(byOrder).map((n) => ({ id: n.id, tab: str(n.tab), practice: str(n.practice), name: str(n.name), ext: str(n.ext), phone: str(n.phone), note: str(n.note) }))
+  });
 }
 
 /* Compare the screen with what the database held, and send only the difference */
@@ -861,6 +1056,7 @@ function pickLegacyData(legacy) {
   legacy = legacy || {};
   let d = legacy.v2 ? build(legacy.v2) : null;
   if (!d || !d.states.length) d = toArr(legacy.states).length ? fixData(legacy) : clone(DEFAULT_DATA);
+  if (!d.tabs.length) { d.tabs = clone(DEFAULT_DATA.tabs); d.numbers = clone(DEFAULT_DATA.numbers); }
   return d;
 }
 /* ---- Shared database layout (END) ------------------------------------- */
@@ -882,6 +1078,17 @@ function applyRemote(incoming) {
   if (!same) { data = incoming; render(); }
 }
 
+let seedingNumbers = false;
+/* The live database already exists, so add the starter tabs and the PBN list once */
+function seedNumbers() {
+  seedingNumbers = true;
+  const upd = { "meta/numbersSeeded": Date.now() };
+  const f = flatten({ states: [], tabs: DEFAULT_DATA.tabs, numbers: DEFAULT_DATA.numbers });
+  Object.keys(f.tabs).forEach((id) => { upd["tabs/" + id] = f.tabs[id]; });
+  Object.keys(f.numbers).forEach((id) => { upd["numbers/" + id] = f.numbers[id]; });
+  update(ref(db, V2), upd).catch(saveFailed);
+}
+
 function saveFailed(err) { setStatus("Save failed", "bad"); toast("Could not save: " + err.message); }
 
 /* Live folder is brand new: carry over what people already entered (the old copy is left untouched) */
@@ -891,14 +1098,14 @@ async function seedFromLegacy() {
   synced = emptyFlat();
   cloudReady = true; setStatus("Live · shared with everyone", "ok");
   render();
-  await writeChanges({ "meta/initialized": Date.now() });
+  await writeChanges({ "meta/initialized": Date.now(), "meta/numbersSeeded": Date.now() });
   maybeBackup();
 }
 
 /* Live data vanished while this page was open (someone cleared it): put back what is on screen */
 async function restoreFromScreen() {
   synced = emptyFlat();
-  await writeChanges({ "meta/initialized": Date.now() });
+  await writeChanges({ "meta/initialized": Date.now(), "meta/numbersSeeded": Date.now() });
   toast("The shared directory was cleared elsewhere, so it was restored from this screen.");
 }
 
@@ -927,7 +1134,9 @@ async function restoreBackup() {
   if (!confirm("Replace the whole directory with the backup from " + pick + "? A copy of the current directory is kept first.")) return;
   try {
     await set(ref(db, BACKUP_PATH + "/before-restore-" + Date.now()), { savedAt: Date.now(), data: flatten(data) });
-    data = build(all[pick].data); render();
+    const restored = build(all[pick].data);
+    if (!all[pick].data.tabs && !all[pick].data.numbers) { restored.tabs = data.tabs; restored.numbers = data.numbers; }   // older backup: keep current tabs
+    data = restored; render();
     await writeChanges();
     toast("Backup restored.");
   } catch (e) { saveFailed(e); }
@@ -952,6 +1161,7 @@ async function initCloud() {
       }
       migrating = false;
       cloudReady = true; setStatus("Live · shared with everyone", "ok");
+      if (!(root.meta && root.meta.numbersSeeded) && !seedingNumbers) seedNumbers();
 
       const incoming = build(root);
       if (dlg.open) { pendingRemote = incoming; return; }   // don't swap data under an open form
@@ -984,6 +1194,8 @@ const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
 
 let selSid = null, selRid = null, selOid = null, editing = false;
 let mapOn = true, exploring = false, lastQuery = null;
+let view = "tree";            // "tree" or the id of a number tab
+const numSort = {};          // tab id -> { key, dir }
 try { mapOn = localStorage.getItem("calltree-map") !== "off"; } catch (e) {}
 
 const logosToText = (arr) => toArr(arr).map((l) => `${l.name} | ${l.src}`).join("\n");
@@ -1004,8 +1216,9 @@ function mapQuery() {
 /* Page colour follows the state; map background follows the selected office */
 function updateTheme() {
   const s = getState(selSid);
-  document.documentElement.style.setProperty("--bg", (s && s.color) || "#edf1f3");
-  const on = mapOn || exploring, q = mapQuery();
+  const tree = view === "tree";
+  document.documentElement.style.setProperty("--bg", (tree && s && s.color) || "#edf1f3");
+  const on = tree && (mapOn || exploring), q = mapQuery();
   document.body.classList.toggle("map-off", !on);
   const frame = $("#mapFrame");
   if (on && q) {
@@ -1020,6 +1233,7 @@ function setExplore(v) { exploring = v; document.body.classList.toggle("explore"
 
 /* Keep the selection valid: always show something if it exists */
 function normalize() {
+  if (view !== "tree" && !data.tabs.some((t) => t.id === view)) view = "tree";
   const s = getState(selSid) || data.states[0] || null;
   selSid = s ? s.id : null;
   const r = s ? (s.regions.find((x) => x.id === selRid) || s.regions[0] || null) : null;
@@ -1173,11 +1387,73 @@ function renderSearch(q) {
     </button>`).join("") : `<div class="empty">Nothing matches “${esc(q)}”. Try a name, an extension number, or an office.</div>`) + `</div></div>`;
 }
 
+function renderTabs() {
+  const btn = (id, label, count) =>
+    `<button class="vtab ${view === id ? "selected" : ""}" role="tab" aria-selected="${view === id}" data-act="pick-view" data-view="${esc(id)}">${esc(label)}${count == null ? "" : `<span class="vcount">${count}</span>`}</button>`;
+  $("#viewTabs").innerHTML = btn("tree", "Call tree") +
+    data.tabs.map((t) => btn(t.id, t.label, data.numbers.filter((n) => n.tab === t.id).length)).join("") +
+    `<button class="act add edit-only" data-act="add-tab" style="margin-left:8px">+ Add tab</button>`;
+}
+
+const cmp = (a, b) => String(a || "").localeCompare(String(b || ""), undefined, { numeric: true, sensitivity: "base" });
+const telHref = (p) => "tel:" + String(p || "").replace(/[^\d+]/g, "");
+
+function renderNumbers(q) {
+  const t = data.tabs.find((x) => x.id === view);
+  const all = data.numbers.filter((n) => n.tab === t.id);
+  let rows = q ? all.filter((n) => [n.practice, n.name, n.ext, n.phone, n.note].some((v) => (v || "").toLowerCase().includes(q))) : all.slice();
+  const sort = numSort[t.id];
+  if (sort) rows.sort((a, b) => cmp(a[sort.key], b[sort.key]) * (sort.dir === "asc" ? 1 : -1));
+
+  // flag repeats: same extension in the same group, or the same phone number twice
+  const seen = {}; all.forEach((n) => { [["e", (n.practice || "") + "|" + n.ext, n.ext], ["p", n.phone, n.phone]].forEach(([k, key, val]) => { if (val) seen[k + key] = (seen[k + key] || 0) + 1; }); });
+  const dupOf = (n) => (n.ext && seen["e" + (n.practice || "") + "|" + n.ext] > 1) || (n.phone && seen["p" + n.phone] > 1);
+
+  const cols = [["practice", t.group || "Practice"], ["name", "Name"], ["ext", "Extension"], ["phone", "Phone number"], ["note", "Notes"]];
+  const head = cols.map(([key, label]) => {
+    const on = sort && sort.key === key, aria = on ? (sort.dir === "asc" ? "ascending" : "descending") : "none";
+    return `<th scope="col" aria-sort="${aria}"><button class="sortbtn" data-act="sort" data-key="${key}">${esc(label)}<span class="arrow">${on ? (sort.dir === "asc" ? "↑" : "↓") : "↕"}</span></button></th>`;
+  }).join("") + `<th class="plain edit-only" scope="col">Actions</th>`;
+
+  const body = rows.map((n) => `
+    <tr>
+      <td class="npractice">${esc(n.practice) || '<span class="nnote">–</span>'}</td>
+      <td class="nname">${esc(n.name)}</td>
+      <td class="next">${esc(n.ext) || '<span class="nnote">–</span>'}</td>
+      <td class="nphone">${n.phone ? `<a href="${esc(telHref(n.phone))}">${esc(n.phone)}</a>` : '<span class="nnote">–</span>'}${dupOf(n) ? ' <span class="dup">Duplicate</span>' : ""}</td>
+      <td class="nnote">${esc(n.note)}</td>
+      <td class="edit-only"><div class="actions">
+        <button class="act" data-act="edit-number" data-nid="${esc(n.id)}">Edit</button>
+        <button class="act danger" data-act="del-number" data-nid="${esc(n.id)}">Delete</button>
+      </div></td>
+    </tr>`).join("");
+
+  $("#main").innerHTML = `
+  <div class="nview">
+    <div class="nhead">
+      <div><h2>${esc(t.label)}</h2><div class="nsub">${q ? `${rows.length} of ${all.length}` : all.length} ${all.length === 1 ? "entry" : "entries"}${q ? ` matching “${esc(q)}”` : ""}</div></div>
+      <div class="actions edit-only">
+        <button class="act add" data-act="add-number">+ Add entry</button>
+        <button class="act" data-act="edit-tab">Rename tab</button>
+        <button class="act danger" data-act="del-tab">Delete tab</button>
+      </div>
+    </div>
+    <div class="box" style="overflow-x:auto">
+      ${rows.length ? `<table class="ntable"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`
+        : `<div class="empty">${all.length ? "Nothing matches your search." : "Nothing here yet. Turn on Edit mode and click + Add entry."}</div>`}
+    </div>
+  </div>`;
+}
+
 function render() {
   normalize();
-  renderStates();
+  renderTabs();
   const q = $("#search").value.trim().toLowerCase();
-  if (q) renderSearch(q); else renderBoard();
+  const tree = view === "tree";
+  document.body.classList.toggle("view-numbers", !tree);
+  $("#states").classList.toggle("hide", !tree);
+  if (tree) { renderStates(); if (q) renderSearch(q); else renderBoard(); }
+  else renderNumbers(q);
   updateTheme();
 }
 
@@ -1191,7 +1467,9 @@ function openForm(title, fields, values, onSave) {
   $("#dlgFields").innerHTML = fields.map((f) => {
     const v = (values || {})[f.name] || (f.type === "color" ? "#edf1f3" : "");
     const common = `id="f-${f.name}" name="${f.name}" placeholder="${esc(f.placeholder || "")}" ${f.required ? "required" : ""}`;
-    const control = f.type === "textarea"
+    const control = f.type === "select"
+      ? `<select ${common}>${f.options.map((o) => `<option value="${esc(o.value)}" ${o.value === v ? "selected" : ""}>${esc(o.label)}</option>`).join("")}</select>`
+      : f.type === "textarea"
       ? `<textarea ${common} rows="4">${esc(v)}</textarea>`
       : `<input type="${f.type || "text"}" ${common} value="${esc(v)}">`;
     return `<div class="field"><label for="f-${f.name}">${esc(f.label)}</label>${control}${f.hint ? `<div class="hint">${esc(f.hint)}</div>` : ""}</div>`;
@@ -1226,6 +1504,18 @@ const F_OFFICE = [
   { name: "softphoneExt", label: "Office softphone extension", placeholder: "e.g. 6010" },
   { name: "address", label: "Office address", placeholder: "Street, City, State ZIP", hint: "The map background moves to this address. If left empty it searches by office name and state." }
 ];
+const F_TAB = [
+  { name: "label", label: "Tab name", placeholder: "e.g. Fax Numbers", required: true },
+  { name: "group", label: "First column name", placeholder: "Practice or DSO" }
+];
+const numberFields = (t) => [
+  { name: "tab", label: "Tab", type: "select", options: data.tabs.map((x) => ({ value: x.id, label: x.label })) },
+  { name: "practice", label: t.group || "Practice", placeholder: t.group === "DSO" ? "e.g. DSO name" : "e.g. practice name" },
+  { name: "name", label: "Name", placeholder: "Full name", required: true },
+  { name: "ext", label: "Extension", placeholder: "e.g. 101" },
+  { name: "phone", label: "Phone number", placeholder: "(206) 555-0100" },
+  { name: "note", label: "Notes", placeholder: "Optional" }
+];
 const F_PERSON = [
   { name: "name", label: "Name", placeholder: "Full name", required: true },
   { name: "role", label: "Role", placeholder: "e.g. Office Manager" },
@@ -1241,7 +1531,48 @@ document.addEventListener("click", (e) => {
   const d = b.dataset, act = d.act;
   const s = getState(selSid), r = s && getRegion(selSid, selRid), o = r && getOffice(selSid, selRid, selOid);
 
-  if (act === "pick-state")  { selSid = d.sid; selRid = null; selOid = null; render(); }
+  if (act === "pick-view") { view = d.view; render(); }
+  else if (act === "sort") {
+    const cur = numSort[view];
+    if (!cur || cur.key !== d.key) numSort[view] = { key: d.key, dir: "asc" };
+    else if (cur.dir === "asc") numSort[view] = { key: d.key, dir: "desc" };
+    else delete numSort[view];
+    render();
+  }
+  else if (act === "add-tab") {
+    openForm("Add tab", F_TAB, { group: "Practice" }, (v) => {
+      const t = { id: uid("tab"), label: v.label, group: v.group || "Practice" };
+      data.tabs.push(t); view = t.id; saveData(); render(); toast("Tab added");
+    });
+  }
+  else if (act === "edit-tab") {
+    const t = data.tabs.find((x) => x.id === view);
+    if (t) openForm("Rename tab", F_TAB, t, (v) => { t.label = v.label; t.group = v.group || "Practice"; saveData(); render(); toast("Tab saved"); });
+  }
+  else if (act === "del-tab") {
+    const t = data.tabs.find((x) => x.id === view);
+    const n = t ? data.numbers.filter((x) => x.tab === t.id).length : 0;
+    if (t && confirm(`Delete the "${t.label}" tab and its ${n} ${n === 1 ? "entry" : "entries"}?`)) {
+      data.tabs = data.tabs.filter((x) => x.id !== t.id); data.numbers = data.numbers.filter((x) => x.tab !== t.id);
+      view = "tree"; saveData(); render(); toast("Tab deleted");
+    }
+  }
+  else if (act === "add-number") {
+    const t = data.tabs.find((x) => x.id === view);
+    if (t) openForm("Add to " + t.label, numberFields(t), { tab: t.id }, (v) => {
+      data.numbers.push({ id: uid("num"), tab: v.tab || t.id, practice: v.practice, name: v.name, ext: v.ext, phone: v.phone, note: v.note });
+      saveData(); render(); toast("Entry added");
+    });
+  }
+  else if (act === "edit-number") {
+    const n = data.numbers.find((x) => x.id === d.nid), t = n && data.tabs.find((x) => x.id === n.tab);
+    if (n && t) openForm("Edit entry", numberFields(t), n, (v) => { Object.assign(n, v); saveData(); render(); toast("Entry saved"); });
+  }
+  else if (act === "del-number") {
+    const n = data.numbers.find((x) => x.id === d.nid);
+    if (n && confirm(`Remove ${n.name}${n.ext ? " (ext. " + n.ext + ")" : ""}?`)) { data.numbers = data.numbers.filter((x) => x.id !== n.id); saveData(); render(); toast("Entry removed"); }
+  }
+  else if (act === "pick-state")  { selSid = d.sid; selRid = null; selOid = null; render(); }
   else if (act === "pick-region") { selRid = d.rid; selOid = null; render(); }
   else if (act === "pick-office") { selOid = d.oid; render(); }
   else if (act === "goto") { $("#search").value = ""; selSid = d.sid; selRid = d.rid; selOid = d.oid; render(); }
@@ -1331,7 +1662,9 @@ $("#importFile").addEventListener("change", (e) => {
       const parsed = JSON.parse(reader.result);
       if (!parsed || !Array.isArray(parsed.states)) throw new Error("bad shape");
       if (CLOUD && !confirm("This replaces the directory for EVERYONE. Continue?")) return;
-      data = fixData(parsed); selSid = selRid = selOid = null; saveData(); render(); toast("Data imported");
+      const imported = fixData(parsed);
+      if (!parsed.tabs) { imported.tabs = data.tabs; imported.numbers = data.numbers; }   // older export: keep current tabs
+      data = imported; selSid = selRid = selOid = null; saveData(); render(); toast("Data imported");
     } catch (err) { toast("That file is not a valid call tree export."); }
   };
   reader.readAsText(file); e.target.value = "";
