@@ -6,269 +6,264 @@
 <title>Call Tree · State Phone Directory</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
+  /* Modernist tokens */
   :root {
-    --ink: #15222c;
-    --ink-soft: #5a6b77;
-    --paper: #edf1f3;
-    --panel: #ffffff;
-    --line: #cdd6dc;
-    --ext: #0b5d6b;
-    --signal: #f2b134;
-    --warn: #b3261e;
-    --radius: 6px;
+    --color-bg: #f3f2f2;
+    --color-surface: #eae9e9;
+    --color-text: #201e1d;
+    --color-accent: #ec3013;
+    --color-divider: color-mix(in srgb, #201e1d 40%, transparent);
+    --color-neutral-100: #f8f4f4; --color-neutral-200: #eae7e7; --color-neutral-300: #d7d3d3;
+    --color-neutral-400: #bab6b6; --color-neutral-500: #9b9797; --color-neutral-600: #7d7979;
+    --color-neutral-700: #605d5d; --color-neutral-800: #444141; --color-neutral-900: #2d2b2b;
+    --color-accent-100: #fff2ef; --color-accent-200: #ffe0d9; --color-accent-400: #ff9783;
+    --color-accent-600: #dd2b0f; --color-accent-700: #ae1800; --color-accent-800: #7c1405;
+    --font-body: "Archivo", system-ui, sans-serif;
+    --shadow-md: 0 3px 10px color-mix(in srgb, #2d2b2b 16%, transparent);
+    --shadow-lg: 0 12px 32px color-mix(in srgb, #2d2b2b 22%, transparent);
     color-scheme: light;
   }
-  * { box-sizing: border-box; }
+  *, *::before, *::after { box-sizing: border-box; }
   html, body { margin: 0; }
-  body {
-    font-family: "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
-    background: var(--bg, var(--paper)); color: var(--ink); line-height: 1.45; min-height: 100vh; transition: background-color .4s;
-  }
-  button, input { font: inherit; color: inherit; }
+  body { font-family: var(--font-body); background: var(--color-bg); color: var(--color-text); font-size: 15px; line-height: 1.55; min-height: 100vh; }
+  button, input, select, textarea { font: inherit; color: inherit; }
   button { cursor: pointer; }
-  :focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
-
-  /* ---------- Map background ---------- */
-  .mapbg { position: fixed; inset: 0; z-index: 0; }
-  #mapFrame { width: 100%; height: 100%; border: 0; pointer-events: none; }
-  #mapVeil { position: fixed; inset: 0; z-index: 0; background: var(--bg, var(--paper)); opacity: .72; pointer-events: none; transition: background-color .4s, opacity .3s; }
-  body.map-off .mapbg, body.map-off #mapVeil { display: none; }
-  .topbar, .viewtabs-wrap, .states, main, .result-list { position: relative; z-index: 1; }
-  body.explore .viewtabs-wrap { display: none; }
-  body.view-numbers .tree-only, .hide { display: none !important; }
-
-  /* ---------- Section tabs ---------- */
-  .viewtabs-wrap { background: rgba(255,255,255,.94); border-bottom: 1px solid var(--line); }
-  .viewtabs { display: flex; align-items: center; gap: 2px; max-width: 1400px; margin: 0 auto; padding: 0 24px; overflow-x: auto; }
-  .vtab { background: none; border: 0; border-bottom: 4px solid transparent; padding: 13px 16px 9px; font-weight: 600; color: var(--ink-soft); white-space: nowrap; }
-  .vtab:hover { color: var(--ink); }
-  .vtab.selected { color: var(--ink); border-bottom-color: var(--signal); }
-  .vcount { margin-left: 8px; font-size: .78rem; font-weight: 600; background: var(--paper); color: var(--ink-soft); border-radius: 999px; padding: 1px 8px; }
-  .vtab.selected .vcount { background: var(--ink); color: #fff; }
-
-  /* ---------- Number tables ---------- */
-  .nview { max-width: 1400px; margin: 0 auto; padding: 18px 24px 40px; }
-  .nhead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 20px; margin-bottom: 12px; }
-  .nhead h2 { margin: 0; font-size: 1.6rem; letter-spacing: -0.02em; }
-  .nsub { color: var(--ink-soft); font-size: .92rem; }
-  .ntable { width: 100%; border-collapse: collapse; min-width: 640px; }
-  .ntable th { background: #f3f5f7; text-align: left; padding: 0; border-bottom: 2px solid var(--ink); font-size: .85rem; }
-  .ntable th.plain { padding: 12px 18px; color: var(--ink-soft); }
-  .sortbtn { background: none; border: 0; width: 100%; text-align: left; padding: 12px 18px; font-weight: 600; color: var(--ink-soft); }
-  .sortbtn:hover { color: var(--ink); background: #e9edf0; }
-  .sortbtn .arrow { margin-left: 6px; opacity: .55; }
-  th[aria-sort="ascending"] .sortbtn, th[aria-sort="descending"] .sortbtn { color: var(--ink); }
-  th[aria-sort="ascending"] .arrow, th[aria-sort="descending"] .arrow { opacity: 1; color: var(--ext); }
-  .ntable td { padding: 13px 18px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-  .ntable tr:last-child td { border-bottom: 0; }
-  .ntable tbody tr:hover { background: #fff6dc; }
-  .ntable .npractice { font-weight: 600; color: #1d3f9e; }
-  .ntable .nname { font-weight: 600; }
-  .ntable .next { font-weight: 700; color: var(--ext); font-variant-numeric: tabular-nums; font-size: 1.05rem; }
-  .ntable .nphone a { color: var(--ink); text-decoration: none; font-variant-numeric: tabular-nums; font-weight: 500; }
-  .ntable .nphone a:hover { text-decoration: underline; }
-  .ntable .nnote { color: var(--ink-soft); }
-  body.editing td.edit-only, body.editing th.edit-only { display: table-cell !important; }
-  body.explore #mapVeil { opacity: 0; }
-  body.explore #mapFrame { pointer-events: auto; }
-  body.explore .states, body.explore main { display: none; }
-  .explore-bar {
-    display: none; position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 5;
-    background: var(--ink); color: #fff; padding: 12px 16px; border-radius: 8px; gap: 8px 16px;
-    align-items: center; flex-wrap: wrap; max-width: 92vw; box-shadow: 0 8px 30px rgba(0,0,0,.3);
-  }
-  body.explore .explore-bar { display: flex; }
-  .explore-bar a { color: var(--signal); font-weight: 600; }
-
-  /* ---------- Top bar ---------- */
-  .topbar {
-    background: var(--ink); color: #fff; padding: 14px 24px;
-    display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px;
-  }
-  .brand { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; margin-right: auto; }
-  .brand small { display: block; font-size: .8rem; font-weight: 400; color: #a9bac5; }
-  .search {
-    flex: 1 1 260px; max-width: 420px; padding: 9px 12px; border-radius: var(--radius);
-    border: 1px solid #3a4c59; background: #1f313d; color: #fff;
-  }
-  .search::placeholder { color: #8da0ad; }
-  .status { font-size: .8rem; padding: 4px 11px; border-radius: 999px; border: 1px solid #50646f; color: #d5e0e7; white-space: nowrap; }
-  .status.ok { background: #1f6f4a; border-color: #1f6f4a; color: #fff; }
-  .status.wait { background: #6b5200; border-color: #6b5200; color: #fff; }
-  .status.bad { background: #b3261e; border-color: #b3261e; color: #fff; }
-  .tools { display: flex; flex-wrap: wrap; gap: 8px; }
-  .btn { background: transparent; border: 1px solid #50646f; color: #fff; padding: 8px 12px; border-radius: var(--radius); font-size: .9rem; }
-  .btn:hover { background: #2a3d49; }
-  .btn.on { background: var(--signal); border-color: var(--signal); color: var(--ink); font-weight: 600; }
-
-  /* ---------- State picker ---------- */
-  .states { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 1400px; margin: 0 auto; padding: 18px 24px 0; }
-  .states-label { font-weight: 600; margin-right: 6px; }
-  .chip {
-    background: var(--panel); border: 2px solid var(--ink); border-radius: 999px;
-    padding: 7px 18px; font-weight: 600;
-  }
-  .chip:hover { background: #fff6dc; }
-  .chip.selected { background: var(--ink); color: #fff; }
-
-  /* ---------- Board: state | offices | people ---------- */
-  .board {
-    display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.1fr) minmax(0, 1fr);
-    gap: 24px; max-width: 1400px; margin: 0 auto; padding: 18px 24px 40px; align-items: start;
-  }
-  .col-title { margin: 0 0 8px; font-size: .95rem; font-weight: 600; color: var(--ink-soft); }
-  .box { background: var(--panel); border: 2px solid var(--ink); border-radius: var(--radius); }
-  .box-head { padding: 16px 18px; border-bottom: 2px solid var(--ink); }
-  .box-head h2 { margin: 0 0 10px; font-size: 1.5rem; letter-spacing: -0.02em; line-height: 1.15; }
-  .box-head .sub { margin: -6px 0 10px; color: var(--ink-soft); font-size: .9rem; }
-  .figures { display: flex; flex-wrap: wrap; gap: 10px 28px; }
-  .figure span { display: block; font-size: .82rem; color: var(--ink-soft); }
-  .figure strong { display: block; font-size: 1.5rem; font-weight: 700; color: var(--ext); font-variant-numeric: tabular-nums; line-height: 1.2; }
-  .figure strong.missing { color: var(--ink-soft); font-weight: 400; font-size: 1rem; }
-
-  /* State box (left) */
-  .state-top { display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; margin-bottom: 14px; }
-  .badge { width: 60px; height: 60px; border-radius: 50%; background: #000; color: #fff; display: grid; place-items: center; font-size: 1.5rem; font-weight: 500; flex: none; }
-  .logos { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
-  .logos img { height: 54px; width: auto; max-width: 150px; object-fit: contain; }
-  .addr { margin-top: 12px; font-size: .92rem; }
-  .addr span { color: var(--ink-soft); display: block; font-size: .82rem; }
-  .addr a { color: var(--ext); font-weight: 600; margin-left: 4px; }
-  .state-box { border-left-width: 10px; border-left-color: var(--signal); padding: 20px 20px 22px; }
-  .state-box h2 { margin: 0 0 14px; font-size: 2.1rem; letter-spacing: -0.02em; line-height: 1.1; }
-  .state-box .figure strong { font-size: 1.9rem; }
-
-  /* Connector lines to regions */
-  .stem { width: 2px; height: 26px; background: var(--ink); margin: 0 auto; }
-  .regions { display: flex; gap: 14px; padding-top: 26px; overflow-x: auto; padding-bottom: 6px; }
-  .region-slot { position: relative; flex: 1 0 128px; }
-  .region-slot::before { content: ""; position: absolute; top: -26px; left: calc(50% - 1px); width: 2px; height: 26px; background: var(--ink); }
-  .region-slot::after { content: ""; position: absolute; top: -26px; left: -8px; right: -8px; height: 2px; background: var(--ink); }
-  .region-slot:first-child::after { left: 50%; }
-  .region-slot:last-child::after { right: 50%; }
-  .region-slot:only-child::after { display: none; }
-  .region-btn {
-    display: block; width: 100%; height: 100%; text-align: left; background: var(--panel);
-    border: 2px solid var(--ink); border-radius: var(--radius); padding: 12px 14px;
-  }
-  .region-btn:hover { background: #fff6dc; }
-  .region-btn.selected { background: var(--ink); color: #fff; }
-  .region-btn .rname { display: block; font-weight: 700; margin-bottom: 4px; line-height: 1.2; }
-  .region-btn .rmeta { display: block; font-size: .85rem; color: var(--ink-soft); }
-  .region-btn.selected .rmeta { color: #a9bac5; }
-  .region-slot.add .region-btn { border-style: dashed; color: var(--ext); font-weight: 600; background: transparent; }
-
-  /* Many regions: stack them down the left with a trunk line instead of scrolling sideways */
-  .regions.stack { flex-direction: column; gap: 12px; padding: 0 0 6px 26px; margin-left: 20px; overflow: visible; }
-  .stack .region-slot { flex: none; }
-  .stack .region-slot::before { top: 50%; left: -26px; width: 26px; height: 2px; margin-top: -1px; }
-  .stack .region-slot::after { top: -12px; bottom: 50%; left: -26px; right: auto; width: 2px; height: auto; }
-  .stack .region-slot:first-child::after { left: -26px; top: 0; right: auto; }
-  .stack .region-slot:last-child::after { right: auto; }
-  .stack .region-slot:only-child::after { display: block; }
-
-  /* Offices (middle) */
-  .list { list-style: none; margin: 0; padding: 0; }
-  .office-btn {
-    display: block; width: 100%; text-align: left; background: var(--panel); border: 0;
-    border-bottom: 1px solid var(--line); padding: 14px 18px; border-left: 8px solid transparent;
-  }
-  .list li:last-child .office-btn { border-bottom: 0; }
-  .office-btn:hover { background: #fff6dc; }
-  .office-btn.selected { background: #fff3cf; border-left-color: var(--signal); }
-  .office-btn .oname { display: block; font-weight: 700; font-size: 1.05rem; }
-  .office-btn .ometa { display: block; color: var(--ink-soft); font-size: .88rem; margin-top: 2px; }
-  .office-btn .ometa b { color: var(--ext); font-variant-numeric: tabular-nums; }
-
-  /* People (right) */
-  .person { display: grid; grid-template-columns: 5rem 1fr; gap: 4px 12px; padding: 13px 18px; border-bottom: 1px solid var(--line); align-items: baseline; }
-  .list li:last-child.person, .list li:last-child .person { border-bottom: 0; }
-  .pext { font-size: 1.4rem; font-weight: 700; color: var(--ext); font-variant-numeric: tabular-nums; line-height: 1.2; }
-  .pname { font-weight: 600; }
-  .prole { color: var(--ink-soft); font-size: .88rem; }
-  .psoft { color: var(--ink-soft); font-size: .88rem; }
-  .psoft b { color: var(--ink); font-variant-numeric: tabular-nums; }
-  .dup { color: var(--warn); font-size: .78rem; font-weight: 600; display: block; }
-  .pinfo { min-width: 0; }
-
-  .empty { padding: 26px 18px; color: var(--ink-soft); text-align: center; }
-  .box.dashed { border-style: dashed; }
-
-  .actions, .bar { display: flex; gap: 6px; flex-wrap: wrap; }
-  .bar { padding: 12px 18px; }
-  .act { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 4px 9px; font-size: .82rem; }
-  .act:hover { background: var(--paper); }
-  .act.danger { color: var(--warn); border-color: #e3b9b6; }
-  .act.add { border-color: var(--ext); color: var(--ext); font-weight: 600; }
+  :focus { outline: none; }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  ::selection { background: color-mix(in srgb, var(--color-accent) 30%, transparent); }
+  a { color: var(--color-accent-700); text-underline-offset: 3px; }
+  a:hover { color: var(--color-accent-800); }
+  h1, h2, h3, h6 { font-family: var(--font-body); font-weight: 800; line-height: 1.12; letter-spacing: -0.015em; margin: 0; }
+  [hidden], .hide { display: none !important; }
+  body.view-numbers .tree-only { display: none !important; }
   .edit-only { display: none !important; }
   body.editing .edit-only { display: flex !important; }
-  .person .actions { grid-column: 2; margin-top: 4px; }
+  body.editing td.edit-only, body.editing th.edit-only { display: table-cell !important; }
+  .muted { color: var(--color-neutral-700); }
+  .small { font-size: 13px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .label, .figure span { display: block; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-neutral-700); font-weight: 400; }
 
-  .result-list { max-width: 1400px; margin: 18px auto 40px; padding: 0 24px; }
-  .result-list .box { overflow: hidden; }
-  .result { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 12px 18px; }
-  .result:last-child { border-bottom: 0; }
-  .result:hover { background: #fff6dc; }
-  .result .where { font-size: .85rem; color: var(--ink-soft); }
-  .result .who { font-weight: 600; }
-  .result .rext { font-weight: 700; color: var(--ext); font-variant-numeric: tabular-nums; margin-left: 8px; }
+  /* ---------- Buttons ---------- */
+  .btn { display: inline-flex; align-items: center; justify-content: flex-start; gap: 6px; text-decoration: none; font-weight: 800; font-size: 14px; line-height: 1.2; background: transparent; border: 1px solid transparent; padding: 8px 14px; border-radius: 0; white-space: nowrap; }
+  .btn svg { display: block; flex: none; }
+  .btn-primary, .btn.on { background: var(--color-accent); color: var(--color-bg); border-color: var(--color-accent); }
+  .btn-primary:hover, .btn.on:hover { background: var(--color-accent-600); }
+  .btn-primary:active, .btn.on:active { background: var(--color-accent-700); }
+  .btn-secondary { border-color: var(--color-divider); }
+  .btn-secondary:hover { background: color-mix(in srgb, var(--color-text) 7%, transparent); }
+  .btn-secondary:active { background: color-mix(in srgb, var(--color-text) 14%, transparent); }
+  .btn-ghost { color: var(--color-accent-700); padding-inline: 4px; }
+  .btn-ghost:hover { background: color-mix(in srgb, var(--color-accent) 10%, transparent); }
+  .btn-icon { width: 36px; height: 36px; padding: 0; justify-content: center; }
+  .btn-block { width: 100%; min-height: 40px; margin-top: 12px; }
+  .tall { min-height: 40px; }
+  .input, .field input, .field textarea, .field select {
+    width: 100%; min-height: 36px; padding: 6px 10px; font-size: 14px; color: var(--color-text); caret-color: var(--color-accent);
+    background: var(--color-surface); border: 1px solid var(--color-divider); border-radius: 0;
+  }
+  .input:hover, .field input:hover, .field textarea:hover, .field select:hover { border-color: color-mix(in srgb, var(--color-text) 45%, transparent); }
+  .input:focus-visible, .field input:focus-visible, .field textarea:focus-visible, .field select:focus-visible { border-color: var(--color-accent); outline-offset: 0; }
 
-  @media (max-width: 1000px) {
-    .board { grid-template-columns: 1fr; }
-  }
-  @media (max-width: 640px) {
-    .states, .board, .result-list, .nview, .viewtabs { padding-left: 14px; padding-right: 14px; }
-    .topbar { padding: 12px 14px; }
-  }
+  /* ---------- Top bar ---------- */
+  .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; padding: 18px 32px; border-bottom: 2px solid var(--color-divider); }
+  .brand { display: flex; align-items: center; gap: 14px; margin-right: auto; }
+  .brand-mark { width: 36px; height: 36px; background: var(--color-accent); flex: none; }
+  .brand b { display: block; font-weight: 800; font-size: 20px; line-height: 1.1; letter-spacing: -0.015em; }
+  .brand small { display: block; font-size: 12px; color: var(--color-neutral-700); }
+  .searchwrap { position: relative; display: flex; align-items: center; flex: 1 1 300px; max-width: 520px; }
+  .searchwrap svg { position: absolute; left: 12px; color: var(--color-neutral-700); pointer-events: none; }
+  .search { padding-left: 38px; min-height: 40px; }
+  .status { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--color-neutral-700); white-space: nowrap; }
+  .status::before { content: ""; width: 8px; height: 8px; background: var(--color-neutral-500); flex: none; }
+  .status.ok::before { background: var(--color-accent); }
+  .status.bad { color: var(--color-accent-700); font-weight: 600; }
+  .status.bad::before { background: var(--color-accent-700); }
+  .tools { display: flex; align-items: center; gap: 8px; }
+  .menu { position: relative; }
+  .menu summary { list-style: none; cursor: pointer; }
+  .menu summary::-webkit-details-marker { display: none; }
+  .menu[open] summary { background: color-mix(in srgb, var(--color-text) 7%, transparent); }
+  .menu-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: 240px; display: flex; flex-direction: column; background: var(--color-bg); border: 2px solid var(--color-text); box-shadow: var(--shadow-md); }
+  .menu-list button { display: flex; width: 100%; text-align: left; padding: 12px 14px; background: none; border: 0; border-bottom: 1px solid var(--color-divider); font-weight: 600; font-size: 14px; }
+  .menu-list button:last-child { border-bottom: 0; }
+  .menu-list button:hover { background: var(--color-neutral-200); }
+  .menu-list #resetBtn, .menu-list #backupBtn { color: var(--color-accent-700); }
+  .editbar { display: none; padding: 10px 32px; background: var(--color-accent); color: var(--color-bg); font-size: 13px; font-weight: 600; }
+  body.editing .editbar { display: block; }
+
+  /* ---------- Section tabs ---------- */
+  .viewtabs { display: flex; align-items: stretch; gap: 32px; padding: 0 32px; box-shadow: inset 0 -2px 0 var(--color-divider); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .vtab { display: flex; align-items: center; gap: 8px; background: none; border: 0; border-bottom: 4px solid transparent; padding: 16px 0 12px; font-size: 14px; font-weight: 600; color: var(--color-neutral-700); white-space: nowrap; }
+  .vtab:hover { color: var(--color-text); border-bottom-color: var(--color-neutral-300); }
+  .vtab.selected { color: var(--color-text); font-weight: 800; border-bottom-color: var(--color-accent); }
+  .vcount { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; padding: 1px 6px; background: var(--color-neutral-200); color: var(--color-neutral-800); }
+  .vtab.selected .vcount { background: var(--color-text); color: var(--color-bg); }
+  .viewtabs .btn { align-self: center; }
+
+  /* ---------- State strip ---------- */
+  .states { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); border-bottom: 2px solid var(--color-divider); }
+  .chip { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; padding: 20px 24px 18px; background: transparent; border: 0; border-right: 2px solid var(--color-divider); min-width: 0; }
+  .chip:hover { background: var(--color-neutral-200); }
+  .chip .code { font-size: 32px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
+  .chip .name { font-size: 15px; font-weight: 600; margin-top: 10px; }
+  .chip .meta { font-size: 12px; color: var(--color-neutral-700); }
+  .chip.selected { background: var(--color-text); color: var(--color-bg); }
+  .chip.selected .name { font-weight: 800; }
+  .chip.selected .meta { color: var(--color-bg); }
+  .chip.add { justify-content: flex-end; color: var(--color-accent-700); font-weight: 800; font-size: 15px; border-right: 0; }
+  .chip.add:hover { background: var(--color-accent-100); }
+
+  /* ---------- Board: state | offices | extensions ---------- */
+  .board-wrap { overflow: hidden; }
+  .board { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); margin: -2px 0 0 -2px; }
+  .col { display: flex; flex-direction: column; gap: 28px; padding: 32px; border-left: 2px solid var(--color-divider); border-top: 2px solid var(--color-divider); min-width: 0; }
+  .col-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }
+  .col-head h6 { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-neutral-700); }
+  .state-title { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+  .title-xl { font-size: 42px; line-height: 1; letter-spacing: -0.025em; }
+  .title-l { font-size: 25px; }
+  .stack { display: flex; flex-direction: column; gap: 6px; }
+  .logos { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 2px; background: var(--color-divider); border: 2px solid var(--color-divider); }
+  .logo { display: grid; place-items: center; height: 76px; padding: 10px 12px; background: var(--color-neutral-100); }
+  .logo img { display: block; max-height: 52px; max-width: 100%; width: auto; object-fit: contain; }
+  .figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding-top: 16px; border-top: 2px solid var(--color-divider); }
+  .figure { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .figure strong { display: block; font-size: 25px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .figure strong.missing { font-size: 15px; font-weight: 400; line-height: 1.8; color: var(--color-neutral-600); }
+  .listhead { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-bottom: 10px; border-bottom: 2px solid var(--color-divider); }
+  .rule-top { border-top: 2px solid var(--color-divider); }
+  .list { list-style: none; margin: 0; padding: 0; }
+  .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; padding: 14px 12px; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--color-divider); }
+  .row.numbered { grid-template-columns: 28px minmax(0, 1fr) auto; }
+  .row:hover { background: var(--color-neutral-200); }
+  .row .t { display: block; font-weight: 600; font-size: 15px; }
+  .row .m { display: block; font-size: 12px; color: var(--color-neutral-700); font-variant-numeric: tabular-nums; }
+  .row .n { font-size: 12px; color: var(--color-neutral-700); font-variant-numeric: tabular-nums; }
+  .row > svg { color: var(--color-neutral-500); }
+  .row.selected { background: var(--color-text); color: var(--color-bg); }
+  .row.selected .t { font-weight: 800; }
+  .row.selected .m, .row.selected .n, .row.selected > svg { color: var(--color-bg); }
+  .empty { margin: 0; padding: 20px 0; color: var(--color-neutral-700); font-size: 14px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 4px; }
+  .addr { display: flex; flex-direction: column; gap: 12px; }
+  .addr-text { display: flex; flex-direction: column; gap: 4px; font-size: 14px; text-wrap: pretty; }
+  .maplink { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; font-size: 13px; font-weight: 600; text-decoration: none; }
+
+  /* Map: one persistent frame laid over the slot in the office column */
+  #mapSlot { height: 200px; border: 2px solid var(--color-divider); background: var(--color-surface); }
+  .mapdock { position: absolute; z-index: 2; display: none; overflow: hidden; background: var(--color-surface); }
+  .mapdock.on { display: block; }
+  #mapFrame { width: 100%; height: 100%; border: 0; display: block; pointer-events: none; filter: grayscale(1) contrast(1.08); }
+  #exploreBtn { position: absolute; left: 0; bottom: 0; }
+  body.explore .mapdock { position: fixed; inset: 0 !important; width: auto !important; height: auto !important; z-index: 40; display: block; }
+  body.explore #mapFrame { pointer-events: auto; }
+  body.explore #exploreBtn { display: none; }
+  .explore-bar { display: none; position: fixed; left: 32px; right: 32px; bottom: 32px; max-width: 560px; z-index: 41; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 16px 20px; background: var(--color-text); color: var(--color-bg); box-shadow: var(--shadow-lg); }
+  body.explore .explore-bar { display: flex; }
+  .eb-text { display: flex; flex-direction: column; gap: 2px; margin-right: auto; min-width: 0; font-weight: 600; font-size: 14px; }
+  .eb-text .label { color: var(--color-neutral-400); }
+  .explore-bar a { color: var(--color-accent-400); font-weight: 600; font-size: 13px; }
+
+  /* People */
+  .person { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--color-divider); }
+  .pext { font-size: 25px; font-weight: 800; line-height: 1.1; color: var(--color-accent-700); font-variant-numeric: tabular-nums; }
+  .pinfo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .pname { font-weight: 600; font-size: 15px; }
+  .prole, .psoft { font-size: 13px; color: var(--color-neutral-700); }
+  .psoft b { color: var(--color-text); font-variant-numeric: tabular-nums; }
+  .dup { display: inline-flex; align-self: flex-start; font-size: 11px; letter-spacing: 0.02em; padding: 3px 10px; background: var(--color-accent-100); color: var(--color-accent-800); margin-top: 4px; }
+
+  /* Search results */
+  .result-list { padding: 32px; max-width: 960px; }
+  .result-list .listhead { padding-bottom: 16px; }
+  .rext { font-size: 20px; font-weight: 800; color: var(--color-accent-700); font-variant-numeric: tabular-nums; }
+
+  /* ---------- Number tables ---------- */
+  .nview { padding: 32px; display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+  .nhead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
+  .nhead-t { display: flex; flex-direction: column; gap: 8px; }
+  .tablewrap { overflow-x: auto; border-top: 2px solid var(--color-divider); }
+  .ntable { width: 100%; border-collapse: collapse; min-width: 680px; font-size: 14px; }
+  .ntable th { text-align: left; padding: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-neutral-700); border-bottom: 2px solid var(--color-divider); }
+  .ntable th.plain { padding: 14px 12px; }
+  .sortbtn { display: flex; align-items: center; gap: 6px; width: 100%; padding: 14px 12px; background: none; border: 0; text-align: left; font-weight: 600; letter-spacing: inherit; text-transform: inherit; color: inherit; }
+  .sortbtn:hover { background: var(--color-neutral-200); color: var(--color-text); }
+  .sortbtn .arrow { font-size: 12px; }
+  th[aria-sort="ascending"] .sortbtn, th[aria-sort="descending"] .sortbtn { color: var(--color-text); }
+  th[aria-sort="ascending"] .arrow, th[aria-sort="descending"] .arrow { color: var(--color-accent-700); }
+  .ntable td { padding: 14px 12px; border-bottom: 1px solid var(--color-divider); vertical-align: middle; }
+  .ntable tbody tr:hover { background: color-mix(in srgb, var(--color-text) 4%, transparent); }
+  .ntable .npractice, .ntable .nnote { color: var(--color-neutral-700); }
+  .ntable .nname { font-weight: 600; }
+  .ntable .next { font-size: 20px; font-weight: 800; color: var(--color-accent-700); font-variant-numeric: tabular-nums; }
+  .phonecell { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .phonecell .dup { margin-top: 0; }
+  .ntable .nphone a { color: var(--color-text); text-decoration: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ntable .nphone a:hover { color: var(--color-accent-700); }
+  .ntable td.edit-only { padding: 8px 12px; }
+  .ntable .actions { gap: 2px; flex-wrap: nowrap; }
 
   /* ---------- Dialog ---------- */
-  dialog { border: 0; border-radius: 8px; padding: 0; width: min(440px, 92vw); box-shadow: 0 20px 60px rgba(10,20,30,.35); color: var(--ink); }
-  dialog::backdrop { background: rgba(10,20,30,.5); }
-  .dlg-body { padding: 22px; }
-  .dlg-body h2 { margin: 0 0 14px; font-size: 1.2rem; }
-  .field { margin-bottom: 12px; }
-  .field label { display: block; font-size: .88rem; font-weight: 600; margin-bottom: 4px; }
-  .field .hint { font-size: .8rem; color: var(--ink-soft); margin-top: 3px; }
-  .field textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; resize: vertical; }
-  .field input[type="color"] { height: 42px; padding: 3px; }
-  .field select { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
-  .field input { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
-  .dlg-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
-  .dlg-foot .btn { border-color: var(--line); color: var(--ink); }
-  .dlg-foot .btn:hover { background: var(--paper); }
-  .dlg-foot .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
-  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: var(--radius); font-size: .9rem; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  dialog { border: 0; border-top: 6px solid var(--color-accent); border-radius: 0; padding: 0; width: min(440px, 92vw); background: var(--color-bg); color: var(--color-text); box-shadow: var(--shadow-lg); }
+  dialog::backdrop { background: color-mix(in srgb, var(--color-neutral-900) 50%, transparent); }
+  .dlg-body { display: flex; flex-direction: column; gap: 16px; padding: 24px; }
+  .dlg-body h2 { font-size: 20px; }
+  #dlgFields { display: flex; flex-direction: column; gap: 12px; }
+  .field label { display: block; font-size: 12px; margin-bottom: 5px; color: color-mix(in srgb, var(--color-text) 70%, transparent); }
+  .field textarea { min-height: 90px; resize: vertical; }
+  .field .hint { font-size: 12px; color: var(--color-neutral-700); margin-top: 4px; }
+  .dlg-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+  .toast { position: fixed; left: 32px; bottom: 32px; z-index: 60; padding: 12px 16px; background: var(--color-text); color: var(--color-bg); font-size: 14px; border-left: 6px solid var(--color-accent); box-shadow: var(--shadow-lg); opacity: 0; pointer-events: none; transition: opacity .2s; }
   .toast.show { opacity: 1; }
+
+  @media (max-width: 640px) {
+    .topbar, .viewtabs { padding-left: 16px; padding-right: 16px; }
+    .editbar { padding: 10px 16px; }
+    .col, .nview, .result-list { padding: 24px 16px; }
+    .chip { padding: 16px; }
+    .board { grid-template-columns: minmax(0, 1fr); }
+  }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 
-<div class="mapbg"><iframe id="mapFrame" title="Map of the selected location" referrerpolicy="no-referrer-when-downgrade" src="about:blank"></iframe></div>
-<div id="mapVeil"></div>
+<div class="mapdock" id="mapDock">
+  <iframe id="mapFrame" title="Map of the selected location" referrerpolicy="no-referrer-when-downgrade" src="about:blank"></iframe>
+  <button id="exploreBtn" class="btn btn-primary tree-only">Explore map</button>
+</div>
 <div class="explore-bar" id="exploreBar">
-  <span id="exploreText"></span>
+  <span class="eb-text"><span class="label">Showing</span><span id="exploreText"></span></span>
   <a id="exploreLink" href="#" target="_blank" rel="noopener">Open in Google Maps</a>
-  <button id="exploreBack" class="btn">Back to directory</button>
+  <button id="exploreBack" class="btn btn-primary">Back to directory</button>
 </div>
 
 <header class="topbar">
-  <div class="brand">Call Tree<small>State phone directory</small></div>
+  <div class="brand"><span class="brand-mark" aria-hidden="true"></span><div><b>Call Tree</b><small>State phone directory</small></div></div>
+  <label class="searchwrap">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    <input id="search" class="input search" type="search" placeholder="Search name, extension, number or office" aria-label="Search the directory">
+  </label>
   <span id="status" class="status wait" role="status">Connecting…</span>
-  <input id="search" class="search" type="search" placeholder="Search name, extension, number or office" aria-label="Search the directory">
   <div class="tools">
-    <button id="editToggle" class="btn" aria-pressed="false">Edit mode</button>
-    <button id="mapToggle" class="btn tree-only" aria-pressed="true">Map background: On</button>
-    <button id="exploreBtn" class="btn tree-only">Explore map</button>
-    <button id="exportBtn" class="btn">Export data</button>
-    <button id="backupBtn" class="btn edit-only">Restore backup</button>
-    <button id="importBtn" class="btn">Import data</button>
-    <button id="resetBtn" class="btn">Reset to sample</button>
+    <button id="editToggle" class="btn btn-secondary tall" aria-pressed="false">Edit mode</button>
+    <details class="menu" id="dataMenu">
+      <summary class="btn btn-secondary tall">Data <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <div class="menu-list">
+        <button id="mapToggle" class="tree-only" aria-pressed="true">Map: On</button>
+        <button id="exportBtn">Export data</button>
+        <button id="importBtn">Import data</button>
+        <button id="backupBtn" class="edit-only">Restore backup</button>
+        <button id="resetBtn">Reset to sample</button>
+      </div>
+    </details>
     <input id="importFile" type="file" accept="application/json" hidden>
   </div>
 </header>
+<div class="editbar" role="note">Edit mode is on. Changes are shared with everyone as you make them.</div>
 
 <div class="viewtabs-wrap" id="viewTabsWrap"><div class="viewtabs" id="viewTabs" role="tablist" aria-label="Directory sections"></div></div>
 <div class="states" id="states"></div>
@@ -279,8 +274,8 @@
     <h2 id="dlgTitle"></h2>
     <div id="dlgFields"></div>
     <div class="dlg-foot">
-      <button type="button" class="btn" id="dlgCancel">Cancel</button>
-      <button type="submit" class="btn primary">Save</button>
+      <button type="button" class="btn btn-secondary" id="dlgCancel">Cancel</button>
+      <button type="submit" class="btn btn-primary">Save</button>
     </div>
   </form>
 </dialog>
@@ -1213,21 +1208,30 @@ function mapQuery() {
   return `${s.name}, USA`;
 }
 
-/* Page colour follows the state; map background follows the selected office */
+/* The map sits in the office column; one frame is kept and laid over #mapSlot so it never reloads on re-render */
+function placeMap() {
+  const dock = $("#mapDock"), slot = $("#mapSlot");
+  if (exploring) return;
+  if (!slot || view !== "tree") { dock.classList.remove("on"); return; }
+  const r = slot.getBoundingClientRect();
+  dock.style.top = (r.top + window.scrollY + 2) + "px";
+  dock.style.left = (r.left + window.scrollX + 2) + "px";
+  dock.style.width = Math.max(0, r.width - 4) + "px";
+  dock.style.height = Math.max(0, r.height - 4) + "px";
+  dock.classList.add("on");
+}
 function updateTheme() {
-  const s = getState(selSid);
-  const tree = view === "tree";
-  document.documentElement.style.setProperty("--bg", (tree && s && s.color) || "#edf1f3");
-  const on = tree && (mapOn || exploring), q = mapQuery();
-  document.body.classList.toggle("map-off", !on);
+  const tree = view === "tree", q = mapQuery();
+  const want = tree && (exploring || (mapOn && !!$("#mapSlot")));
   const frame = $("#mapFrame");
-  if (on && q) {
+  if (want && q) {
     if (q !== lastQuery) { frame.src = "https://www.google.com/maps?q=" + encodeURIComponent(q) + "&output=embed"; lastQuery = q; }
-  } else if (!on && lastQuery !== null) { frame.src = "about:blank"; lastQuery = null; }
+  } else if (!want && lastQuery !== null) { frame.src = "about:blank"; lastQuery = null; }
   $("#exploreText").textContent = q;
   $("#exploreLink").href = mapsLink(q);
-  const t = $("#mapToggle"); t.textContent = "Map background: " + (mapOn ? "On" : "Off");
-  t.classList.toggle("on", mapOn); t.setAttribute("aria-pressed", String(mapOn));
+  const t = $("#mapToggle"); t.textContent = "Map: " + (mapOn ? "On" : "Off");
+  t.setAttribute("aria-pressed", String(mapOn));
+  placeMap();
 }
 function setExplore(v) { exploring = v; document.body.classList.toggle("explore", v); updateTheme(); }
 
@@ -1257,118 +1261,120 @@ function figure(label, value) {
 /* =====================================================================
    4) RENDER
    ===================================================================== */
+const ICON_CHEV = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>`;
+const ICON_EDIT = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>`;
+const ICON_DEL = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`;
+const ICON_EXT = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>`;
+const people = (n) => plural(n, "person").replace("persons", "people");
+
 function renderStates() {
-  $("#states").innerHTML =
-    `<span class="states-label">State</span>` +
-    data.states.map((s) => `<button class="chip ${s.id === selSid ? "selected" : ""}" data-act="pick-state" data-sid="${esc(s.id)}">${esc(s.name)}</button>`).join("") +
-    `<button class="act add edit-only" data-act="add-state">+ Add state</button>`;
+  $("#states").innerHTML = data.states.map((s) => {
+    const offs = s.regions.reduce((n, r) => n + r.offices.length, 0);
+    return `<button class="chip ${s.id === selSid ? "selected" : ""}" data-act="pick-state" data-sid="${esc(s.id)}">
+      <span class="code">${esc(s.code || s.name.slice(0, 2).toUpperCase())}</span>
+      <span class="name">${esc(s.name)}</span>
+      <span class="meta">${plural(s.regions.length, "region")} · ${plural(offs, "office")}</span>
+    </button>`;
+  }).join("") + `<button class="chip add edit-only" data-act="add-state">+ Add state</button>`;
 }
 
 function renderBoard() {
   const main = $("#main");
   const s = getState(selSid);
   if (!s) {
-    main.innerHTML = `<div class="board"><div class="box"><div class="empty">${CLOUD && !cloudReady ? "Loading the directory…" : "No states yet. Turn on Edit mode and add one."}</div></div></div>`;
+    main.innerHTML = `<div class="nview"><p class="empty">${CLOUD && !cloudReady ? "Loading the directory…" : "No states yet. Turn on Edit mode and add one."}</p></div>`;
     return;
   }
   const r = getRegion(s.id, selRid);
   const o = r && getOffice(s.id, r.id, selOid);
   const dups = dupExts(s);
+  const logos = toArr(s.logos);
 
-  /* LEFT: state box + connector + region boxes */
-  const regionBtns = s.regions.map((x) => `
-    <div class="region-slot">
-      <button class="region-btn ${x.id === selRid ? "selected" : ""}" data-act="pick-region" data-rid="${esc(x.id)}">
-        <span class="rname">${esc(x.name)}</span>
-        <span class="rmeta">${plural(x.offices.length, "office")}</span>
-        <span class="rmeta">${plural(countRegion(x), "person").replace("persons", "people")}</span>
-      </button>
-    </div>`).join("");
+  /* 01: state + regions */
+  const regionRows = s.regions.map((x, i) => `
+    <li><button class="row numbered ${x.id === selRid ? "selected" : ""}" data-act="pick-region" data-rid="${esc(x.id)}">
+      <span class="n">${String(i + 1).padStart(2, "0")}</span>
+      <span><span class="t">${esc(x.name)}</span><span class="m">${plural(x.offices.length, "office")} · ${people(countRegion(x))}</span></span>
+      ${ICON_CHEV}
+    </button></li>`).join("");
 
-  const stack = s.regions.length + (editing ? 1 : 0) > 3;
   const left = `
-    <div>
-      <h3 class="col-title">State</h3>
-      <div class="box state-box">
-        <div class="state-top">
-          <div class="badge" aria-hidden="true">${esc(s.code || s.name.slice(0, 2).toUpperCase())}</div>
-          <div class="logos">${toArr(s.logos).map((l) => `<img src="${esc(l.src)}" alt="${esc(l.name)}" title="${esc(l.name)}" onerror="this.style.display='none'">`).join("")}</div>
-        </div>
-        <h2>${esc(s.name)}</h2>
-        <div class="figures">
-          ${figure("State main number", s.mainNumber)}
-          ${figure("State softphone ext.", s.softphoneExt)}
-        </div>
-        <div class="actions edit-only" style="margin-top:14px">
-          <button class="act" data-act="edit-state">Edit state</button>
-          <button class="act danger" data-act="del-state">Delete state</button>
+    <section class="col" aria-label="State">
+      <div class="col-head"><h6>01 / State</h6>
+        <div class="actions edit-only"><button class="btn btn-ghost" data-act="edit-state">Edit</button><button class="btn btn-ghost" data-act="del-state">Delete</button></div>
+      </div>
+      <div class="state-title"><h1 class="title-xl">${esc(s.name)}</h1><span class="muted small num">${esc(s.code || "")}</span></div>
+      ${logos.length ? `<div class="logos">${logos.map((l) => `<div class="logo" title="${esc(l.name)}"><img src="${esc(l.src)}" alt="${esc(l.name)}" onerror="this.parentNode.style.display='none'"></div>`).join("")}</div>` : ""}
+      <div class="figures">${figure("State main number", s.mainNumber)}${figure("State softphone ext.", s.softphoneExt)}</div>
+      <div>
+        <div class="listhead"><span class="label">Regions</span><span class="muted small num">${s.regions.length}</span></div>
+        ${s.regions.length ? `<ul class="list" aria-label="Regions in ${esc(s.name)}">${regionRows}</ul>` : `<p class="empty">No regions yet. Turn on Edit mode to add one.</p>`}
+        <div class="actions edit-only" style="padding-top:10px">
+          <button class="btn btn-ghost" data-act="add-region">+ Add region</button>
+          ${r ? `<button class="btn btn-ghost" data-act="edit-region">Rename “${esc(r.name)}”</button><button class="btn btn-ghost" data-act="del-region">Delete “${esc(r.name)}”</button>` : ""}
         </div>
       </div>
-      ${(s.regions.length || editing) && !stack ? `<div class="stem"></div>` : ""}
-      <div class="regions ${stack ? "stack" : ""}" aria-label="Regions in ${esc(s.name)}">
-        ${regionBtns}
-        ${editing ? `<div class="region-slot add"><button class="region-btn" data-act="add-region">+ Add region</button></div>` : ""}
-      </div>
-      ${!s.regions.length ? `<div class="empty" style="padding-top:0">No regions yet. Turn on Edit mode to add one.</div>` : ""}
-      <div class="actions edit-only" style="margin-top:10px">
-        ${r ? `<button class="act" data-act="edit-region">Edit “${esc(r.name)}”</button><button class="act danger" data-act="del-region">Delete “${esc(r.name)}”</button>` : ""}
-      </div>
-    </div>`;
+    </section>`;
 
-  /* MIDDLE: offices of the selected region */
-  const officeItems = r ? r.offices.map((x) => `
-      <li><button class="office-btn ${x.id === selOid ? "selected" : ""}" data-act="pick-office" data-oid="${esc(x.id)}">
-        <span class="oname">${esc(x.name)}</span>
-        ${x.address ? `<span class="ometa">${esc(x.address)}</span>` : ""}
-        <span class="ometa">Line <b>${esc(x.phone || "not set")}</b></span>
-        <span class="ometa">${plural(x.people.length, "person").replace("persons", "people")}</span>
-      </button></li>`).join("") : "";
+  /* 02: offices of the selected region */
+  const officeRows = r ? r.offices.map((x) => `
+    <li><button class="row ${x.id === selOid ? "selected" : ""}" data-act="pick-office" data-oid="${esc(x.id)}">
+      <span>
+        <span class="t">${esc(x.name)}</span>
+        ${x.address ? `<span class="m">${esc(x.address)}</span>` : ""}
+        <span class="m">Line ${esc(x.phone || "not set")} · ${people(x.people.length)}</span>
+      </span>
+      ${ICON_CHEV}
+    </button></li>`).join("") : "";
 
   const middle = `
-    <div>
-      <h3 class="col-title">Offices</h3>
-      <div class="box">
-        <div class="box-head">
-          <h2>${r ? esc(r.name) : "No region selected"}</h2>
-          <div class="sub" style="margin:0">${r ? plural(r.offices.length, "office") : "Pick a region on the left."}</div>
-        </div>
-        ${r && r.offices.length ? `<ul class="list">${officeItems}</ul>` : `<div class="empty">${r ? "No offices in this region yet." : "Offices will appear here."}</div>`}
-        ${r ? `<div class="bar edit-only"><button class="act add" data-act="add-office">+ Add office</button></div>` : ""}
+    <section class="col" aria-label="Offices">
+      <div class="col-head"><h6>02 / Offices</h6>
+        ${r ? `<div class="actions edit-only"><button class="btn btn-ghost" data-act="add-office">+ Add office</button></div>` : ""}
       </div>
-    </div>`;
+      <div class="stack"><h2 class="title-l">${r ? esc(r.name) : "No region selected"}</h2><span class="muted small">${r ? plural(r.offices.length, "office") : "Pick a region on the left."}</span></div>
+      <div class="rule-top">
+        ${r && r.offices.length ? `<ul class="list">${officeRows}</ul>` : `<p class="empty">${r ? "No offices in this region yet." : "Offices will appear here."}</p>`}
+      </div>
+    </section>`;
 
-  /* RIGHT: people in the selected office */
-  const people = o ? o.people.map((p) => `
-      <li class="person">
-        <div class="pext">${esc(p.ext)}</div>
-        <div class="pinfo">
-          <div class="pname">${esc(p.name)}</div>
-          ${p.role ? `<div class="prole">${esc(p.role)}</div>` : ""}
-          <div class="psoft">Softphone <b>${p.softphone ? esc(p.softphone) : "–"}</b></div>
-          ${dups.has(p.ext) ? `<span class="dup">Duplicate extension in ${esc(s.name)}</span>` : ""}
-        </div>
-        <div class="actions edit-only">
-          <button class="act" data-act="edit-person" data-pid="${esc(p.id)}">Edit</button>
-          <button class="act danger" data-act="del-person" data-pid="${esc(p.id)}">Delete</button>
-        </div>
-      </li>`).join("") : "";
+  /* 03: people in the selected office */
+  const personRows = o ? o.people.map((p) => `
+    <li class="person">
+      <span class="pext">${esc(p.ext)}</span>
+      <div class="pinfo">
+        <span class="pname">${esc(p.name)}</span>
+        ${p.role ? `<span class="prole">${esc(p.role)}</span>` : ""}
+        <span class="psoft">Softphone <b>${p.softphone ? esc(p.softphone) : "–"}</b></span>
+        ${dups.has(p.ext) ? `<span class="dup">Duplicate extension in ${esc(s.name)}</span>` : ""}
+      </div>
+      <div class="actions edit-only">
+        <button class="btn btn-icon btn-secondary" data-act="edit-person" data-pid="${esc(p.id)}" aria-label="Edit ${esc(p.name)}">${ICON_EDIT}</button>
+        <button class="btn btn-icon btn-secondary" data-act="del-person" data-pid="${esc(p.id)}" aria-label="Delete ${esc(p.name)}">${ICON_DEL}</button>
+      </div>
+    </li>`).join("") : "";
 
   const right = `
-    <div>
-      <h3 class="col-title">Extensions</h3>
-      <div class="box">
-        <div class="box-head">
-          <h2>${o ? esc(o.name) : "No office selected"}</h2>
-          ${o ? `<div class="figures">${figure("Office line", o.phone)}${figure("Softphone ext.", o.softphoneExt)}</div>
-            <div class="addr"><span>Address</span>${o.address ? esc(o.address) : "Not set yet. Add it in Edit mode."} <a href="${esc(mapsLink(mapQuery()))}" target="_blank" rel="noopener">Open in Google Maps</a></div>` : `<div class="sub" style="margin:0">Pick an office to see who holds each extension.</div>`}
-          ${o ? `<div class="actions edit-only" style="margin-top:12px"><button class="act" data-act="edit-office">Edit office</button><button class="act danger" data-act="del-office">Delete office</button></div>` : ""}
-        </div>
-        ${o && o.people.length ? `<ul class="list">${people}</ul>` : `<div class="empty">${o ? "No one is listed in this office yet." : "Extensions will appear here."}</div>`}
-        ${o ? `<div class="bar edit-only"><button class="act add" data-act="add-person">+ Add person</button></div>` : ""}
+    <section class="col" aria-label="Extensions">
+      <div class="col-head"><h6>03 / Extensions</h6>
+        ${o ? `<div class="actions edit-only"><button class="btn btn-ghost" data-act="edit-office">Edit office</button><button class="btn btn-ghost" data-act="del-office">Delete</button></div>` : ""}
       </div>
-    </div>`;
+      ${o ? `
+      <h2 class="title-l">${esc(o.name)}</h2>
+      <div class="figures">${figure("Office line", o.phone)}${figure("Softphone ext.", o.softphoneExt)}</div>
+      <div class="addr">
+        <div class="addr-text"><span class="label">Address</span><span>${o.address ? esc(o.address) : "Not set yet. Add it in Edit mode."}</span></div>
+        ${mapOn ? `<div id="mapSlot"></div>` : ""}
+        <a class="maplink" href="${esc(mapsLink(mapQuery()))}" target="_blank" rel="noopener">Open in Google Maps ${ICON_EXT}</a>
+      </div>
+      <div>
+        <div class="listhead"><span class="label">People</span><span class="muted small num">${o.people.length}</span></div>
+        ${o.people.length ? `<ul class="list">${personRows}</ul>` : `<p class="empty">No one is listed in this office yet.</p>`}
+        <div class="edit-only"><button class="btn btn-secondary btn-block" data-act="add-person">+ Add person</button></div>
+      </div>` : `<p class="empty">Pick an office to see who holds each extension.</p>`}
+    </section>`;
 
-  main.innerHTML = `<div class="board">${left}${middle}${right}</div>`;
+  main.innerHTML = `<div class="board-wrap"><div class="board">${left}${middle}${right}</div></div>`;
 }
 
 function renderSearch(q) {
@@ -1380,11 +1386,16 @@ function renderSearch(q) {
     });
     if (officeMatch && !o.people.length) hits.push({ s, r, o, p: null });
   })));
-  $("#main").innerHTML = `<div class="result-list"><div class="box">` + (hits.length ? hits.map((h) => `
-    <button class="result" data-act="goto" data-sid="${esc(h.s.id)}" data-rid="${esc(h.r.id)}" data-oid="${esc(h.o.id)}">
-      <div class="who">${h.p ? esc(h.p.name) : esc(h.o.name)}${h.p ? `<span class="rext">${esc(h.p.ext)}</span>` : ""}</div>
-      <div class="where">${h.p && h.p.role ? esc(h.p.role) + " · " : ""}${esc(h.o.name)} · ${esc(h.r.name)} · ${esc(h.s.name)}</div>
-    </button>`).join("") : `<div class="empty">Nothing matches “${esc(q)}”. Try a name, an extension number, or an office.</div>`) + `</div></div>`;
+  const shown = $("#search").value.trim();
+  $("#main").innerHTML = `<div class="result-list">
+    <div class="listhead"><h2 class="title-l">Results for “${esc(shown)}”</h2><span class="muted small">${plural(hits.length, "result")}</span></div>` +
+    (hits.length ? `<ul class="list">` + hits.map((h) => `
+      <li><button class="row" data-act="goto" data-sid="${esc(h.s.id)}" data-rid="${esc(h.r.id)}" data-oid="${esc(h.o.id)}">
+        <span><span class="t">${h.p ? esc(h.p.name) : esc(h.o.name)}</span>
+        <span class="m">${h.p && h.p.role ? esc(h.p.role) + " · " : ""}${h.p ? esc(h.o.name) + " · " : ""}${esc(h.r.name)} · ${esc(h.s.name)}</span></span>
+        ${h.p ? `<span class="rext">${esc(h.p.ext)}</span>` : ICON_CHEV}
+      </button></li>`).join("") + `</ul>`
+    : `<p class="empty">Nothing matches “${esc(shown)}”. Try a name, an extension number, or an office.</p>`) + `</div>`;
 }
 
 function renderTabs() {
@@ -1392,7 +1403,7 @@ function renderTabs() {
     `<button class="vtab ${view === id ? "selected" : ""}" role="tab" aria-selected="${view === id}" data-act="pick-view" data-view="${esc(id)}">${esc(label)}${count == null ? "" : `<span class="vcount">${count}</span>`}</button>`;
   $("#viewTabs").innerHTML = btn("tree", "Call tree") +
     data.tabs.map((t) => btn(t.id, t.label, data.numbers.filter((n) => n.tab === t.id).length)).join("") +
-    `<button class="act add edit-only" data-act="add-tab" style="margin-left:8px">+ Add tab</button>`;
+    `<button class="btn btn-ghost edit-only" data-act="add-tab">+ Add tab</button>`;
 }
 
 const cmp = (a, b) => String(a || "").localeCompare(String(b || ""), undefined, { numeric: true, sensitivity: "base" });
@@ -1417,30 +1428,35 @@ function renderNumbers(q) {
 
   const body = rows.map((n) => `
     <tr>
-      <td class="npractice">${esc(n.practice) || '<span class="nnote">–</span>'}</td>
+      <td class="npractice">${esc(n.practice) || "–"}</td>
       <td class="nname">${esc(n.name)}</td>
       <td class="next">${esc(n.ext) || '<span class="nnote">–</span>'}</td>
-      <td class="nphone">${n.phone ? `<a href="${esc(telHref(n.phone))}">${esc(n.phone)}</a>` : '<span class="nnote">–</span>'}${dupOf(n) ? ' <span class="dup">Duplicate</span>' : ""}</td>
+      <td class="nphone"><div class="phonecell">${n.phone ? `<a href="${esc(telHref(n.phone))}">${esc(n.phone)}</a>` : '<span class="nnote">–</span>'}${dupOf(n) ? '<span class="dup">Duplicate</span>' : ""}</div></td>
       <td class="nnote">${esc(n.note)}</td>
       <td class="edit-only"><div class="actions">
-        <button class="act" data-act="edit-number" data-nid="${esc(n.id)}">Edit</button>
-        <button class="act danger" data-act="del-number" data-nid="${esc(n.id)}">Delete</button>
+        <button class="btn btn-icon btn-secondary" data-act="edit-number" data-nid="${esc(n.id)}" aria-label="Edit ${esc(n.name)}">${ICON_EDIT}</button>
+        <button class="btn btn-icon btn-secondary" data-act="del-number" data-nid="${esc(n.id)}" aria-label="Delete ${esc(n.name)}">${ICON_DEL}</button>
       </div></td>
     </tr>`).join("");
 
+  const shown = $("#search").value.trim();
   $("#main").innerHTML = `
   <div class="nview">
     <div class="nhead">
-      <div><h2>${esc(t.label)}</h2><div class="nsub">${q ? `${rows.length} of ${all.length}` : all.length} ${all.length === 1 ? "entry" : "entries"}${q ? ` matching “${esc(q)}”` : ""}</div></div>
+      <div class="nhead-t">
+        <span class="label">${esc(t.group || "Practice")}</span>
+        <h1 class="title-xl">${esc(t.label)}</h1>
+        <span class="muted small">${q ? `${rows.length} of ` : ""}${all.length} ${all.length === 1 ? "entry" : "entries"}${q ? ` matching “${esc(shown)}”` : ""}</span>
+      </div>
       <div class="actions edit-only">
-        <button class="act add" data-act="add-number">+ Add entry</button>
-        <button class="act" data-act="edit-tab">Rename tab</button>
-        <button class="act danger" data-act="del-tab">Delete tab</button>
+        <button class="btn btn-primary tall" data-act="add-number">+ Add entry</button>
+        <button class="btn btn-secondary tall" data-act="edit-tab">Rename tab</button>
+        <button class="btn btn-secondary tall" data-act="del-tab">Delete tab</button>
       </div>
     </div>
-    <div class="box" style="overflow-x:auto">
+    <div class="tablewrap">
       ${rows.length ? `<table class="ntable"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`
-        : `<div class="empty">${all.length ? "Nothing matches your search." : "Nothing here yet. Turn on Edit mode and click + Add entry."}</div>`}
+        : `<p class="empty">${all.length ? "Nothing matches your search." : "Nothing here yet. Turn on Edit mode and click + Add entry."}</p>`}
     </div>
   </div>`;
 }
@@ -1493,7 +1509,6 @@ const F_STATE = [
   { name: "mainNumber", label: "State main number", placeholder: "(503) 555-0100" },
   { name: "softphoneExt", label: "State softphone extension", placeholder: "e.g. 6000" },
   { name: "code", label: "Badge letters", placeholder: "e.g. OR" },
-  { name: "color", label: "Page background color", type: "color" },
   { name: "logos", label: "Logos", type: "textarea", placeholder: "Company name | images/company.png",
     hint: "One per line: name | image file or web address. Put image files in the images folder of your repository." }
 ];
@@ -1630,7 +1645,7 @@ $("#search").addEventListener("input", render);
 $("#mapToggle").addEventListener("click", () => {
   mapOn = !mapOn;
   try { localStorage.setItem("calltree-map", mapOn ? "on" : "off"); } catch (e) {}
-  updateTheme();
+  render();
 });
 $("#backupBtn").addEventListener("click", restoreBackup);
 $("#exploreBtn").addEventListener("click", () => setExplore(true));
@@ -1674,6 +1689,15 @@ $("#resetBtn").addEventListener("click", () => {
     data = clone(DEFAULT_DATA); selSid = selRid = selOid = null; saveData(); render(); toast("Sample data restored");
   }
 });
+
+/* Data menu: close after picking an item or clicking elsewhere */
+const dataMenu = $("#dataMenu");
+dataMenu.addEventListener("click", (e) => { if (e.target.closest(".menu-list button")) dataMenu.open = false; });
+document.addEventListener("click", (e) => { if (dataMenu.open && !dataMenu.contains(e.target)) dataMenu.open = false; });
+/* Keep the map frame on its slot as the layout moves */
+window.addEventListener("resize", placeMap);
+if (window.ResizeObserver) new ResizeObserver(placeMap).observe($("#main"));
+if (document.fonts) document.fonts.ready.then(placeMap);
 
 if (CLOUD) { $("#resetBtn").hidden = true; render(); initCloud(); }
 else { $("#backupBtn").remove(); }
